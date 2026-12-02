@@ -1,0 +1,3289 @@
+{
+  "id": "fNztMtYeIcAUq1SH",
+  "name": "RapidVideoMaker — Produire et publier les vidéos d’actualité",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1788310-c6d0-48aa-abd5-dd10403cd97d",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -3600,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0d37c4f2-15f8-4bb9-a9c0-723e56e6f0b3",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -3600,
+        160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "51b344ae-c660-4ca6-a3fb-2e5e8d77ee87",
+      "name": "Choisir sujet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3360,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst topicIds = [\n  'ia-montage-video-boom','ia-emploi-createurs',\n  'espace-fusee-record','espace-telescope-decouverte',\n  'environnement-recif-corail','environnement-foret-urbaine',\n  'economie-startups-financement','economie-monnaie-numerique',\n  'sante-sommeil-etude','sante-marche-quotidienne',\n  'culture-jeu-video-record','culture-festival-musique',\n  'sport-jeune-talent','sport-technologie-arbitrage',\n  'sciences-batterie-recyclage','sciences-robot-agriculture'\n];\n\n// Anti-repetition : cycle complet avant de reutiliser un sujet (meme mecanique que\n// staticData.usedWords dans le workflow Vocabag).\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.usedTopics) staticData.usedTopics = [];\nlet available = topicIds.filter(id => !staticData.usedTopics.includes(id));\nif (available.length === 0) {\n  staticData.usedTopics = [];\n  available = topicIds;\n}\nconst topicId = available[Math.floor(Math.random() * available.length)];\nstaticData.usedTopics.push(topicId);\n\nreturn [{ json: { topicId } }];\n"
+      }
+    },
+    {
+      "id": "37cc3893-36b4-47f8-8a54-4b9f4b58ae6f",
+      "name": "Lire sujet",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -3120,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "=/files/rvm-actu-topics/{{ $json.topicId }}.json",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "03388e3d-ba71-4a32-abbe-1d05dce4a119",
+      "name": "Preparer sujet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $input.item.json.data;\n\nconst now = $now;\nconst slug = topic.id;\nconst folder = now.toFormat('yyyyMMdd_HHmmss') + '_' + slug;\n\n// Requetes Pexels par categorie pour la scene titre (fond generique coherent avec le sujet).\nconst categoryQueries = {\n  intelligence_artificielle: 'artificial intelligence technology abstract',\n  espace: 'space stars galaxy',\n  environnement: 'nature green environment',\n  economie: 'business finance city',\n  sante: 'health wellness lifestyle',\n  culture: 'entertainment creative colorful',\n  sport: 'sport stadium action',\n  sciences: 'science laboratory research'\n};\n\nreturn [{\n  json: {\n    folder,\n    topicId: topic.id,\n    categorySlug: topic.categorySlug,\n    headline: topic.headline,\n    highlights: topic.highlights,\n    pexelsQueryTitre: categoryQueries[topic.categorySlug] || 'news technology abstract',\n    pexelsQueryIntro: 'artificial intelligence technology screen',\n    pexelsQueryOutro: 'smartphone social media app'\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "8cfdca5a-5070-4e51-b7fc-f73dca004f66",
+      "name": "Preparer intro et outro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        -260
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $('Preparer sujet').first().json;\n\nfunction pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }\n\n// HOOK (0-3s) : 2 styles demandes par l'utilisateur (2026-09-07) -- parfois on met en avant\n// le fait que c'est l'IA qui a cree la video (meta/promo du produit), parfois on va direct\n// au sujet. Tire au hasard a chaque video, jamais un texte fixe repete a l'identique.\nconst metaHooks = [\n  `Regarde ce que l'IA a créé toute seule sur ce sujet.`,\n  `Cette vidéo a été générée à 100% par une IA, en automatique.`,\n  `L'IA vient de créer cette vidéo toute seule, sur l'actu du jour.`,\n  `Ça, c'est une vidéo faite entièrement par IA, sans monteur.`,\n  `Aucun humain n'a monté cette vidéo. C'est l'IA qui s'en est chargée.`\n];\nconst directHooks = [\n  topic.headline,\n  `Aujourd'hui : ${topic.headline}`,\n  `Ça bouge : ${topic.headline}`,\n  `L'info du jour : ${topic.headline}`\n];\nconst introText = Math.random() < 0.5 ? pick(metaHooks) : pick(directHooks);\n\n// ENDING : mini-recap + UN SEUL call-to-action. Le CTA principal (decouverte du produit,\n// lien en bio) domine tres largement, avec quelques variantes occasionnelles pour ne pas\n// etre repetitif -- structure demandee explicitement par l'utilisateur (hook + recap + CTA\n// unique, jamais plusieurs actions demandees a la fois).\nconst recaps = [\n  `Voilà pour l'actu du jour.`,\n  `Et ça, c'est une vidéo 100% générée par IA, du script au montage.`,\n  `Cette vidéo vient d'être créée automatiquement, sans monteur, en quelques minutes.`,\n  `Voilà, tu viens de voir ce que l'IA peut faire toute seule.`\n];\nconst recap = pick(recaps);\n\nconst MAIN_CTA = `Envie d'apprendre à créer des vidéos gratuitement et automatiquement avec l'IA ? Rejoins-nous via le lien dans la bio.`;\nconst ALT_CTAS = [\n  `Abonne-toi pour voir nos prochaines vidéos créées par IA.`,\n  `Dis-nous en commentaire quel sujet tu veux voir en vidéo la prochaine fois.`,\n  `Enregistre cette vidéo, on en reparle bientôt.`,\n  `Partage cette vidéo si toi aussi t'es bluffé par ce que l'IA peut faire.`\n];\n// CTA principal ~70% du temps (demande explicite : \"ça sera le CTA principal, de temps en\n// temps on va varier\"), le reste tire parmi les alternatives.\nconst cta = Math.random() < 0.7 ? MAIN_CTA : pick(ALT_CTAS);\n\nconst outroText = `${recap} ${cta}`;\n\nreturn [{\n  json: {\n    folder: topic.folder,\n    introText,\n    outroText,\n    pexelsQueryIntro: topic.pexelsQueryIntro,\n    pexelsQueryOutro: topic.pexelsQueryOutro\n  }\n}];\n"
+      }
+    },
+    {
+      "id": "f8dfcaa3-db1b-4567-893c-842e9bcf2760",
+      "name": "Preparer scene titre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        550
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $('Preparer sujet').first().json;\n\nconst titleText = topic.headline;\nconst titleTextAudio = titleText\n  .replace(/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{FE0F}]/gu, '')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nreturn [{ json: { folder: topic.folder, titleText, titleTextAudio, pexelsQueryTitre: topic.pexelsQueryTitre } }];\n"
+      }
+    },
+    {
+      "id": "766bd2fc-854b-43fd-b353-5abb08b17193",
+      "name": "Preparer highlights",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $('Preparer sujet').first().json;\nreturn topic.highlights.map((h, i) => ({\n  json: {\n    folder: topic.folder,\n    highlightIndex: i + 1,\n    text: h.text,\n    pexelsQueryHighlight: h.imageQuery\n  }\n}));\n"
+      }
+    },
+    {
+      "id": "b3221513-d23f-4ab1-8ad2-cbeb0d565b84",
+      "name": "Boucle sur les highlights",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2160,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "47af75ae-42fd-4297-8da4-54e3c1f436fc",
+      "name": "Reduire a 1 item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1900,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "return [$input.first()];"
+      }
+    },
+    {
+      "id": "adbe0644-4188-4318-96ff-5bee9fccd2f7",
+      "name": "Chercher image highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1900,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.pexelsQueryHighlight }}"
+            },
+            {
+              "name": "orientation",
+              "value": "portrait"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c49dcd08-7ac6-4362-9708-b585c0c81c20",
+      "name": "Telecharger image highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1690,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.photos[0].src.portrait }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "754ced5b-eee6-4cdb-906a-fa66e716e9a6",
+      "name": "Generer audio highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1480,
+        -140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "text_to_mp3"
+            },
+            {
+              "name": "text",
+              "value": "$('Preparer highlights').item.json.text"
+            },
+            {
+              "name": "lang",
+              "value": "fr"
+            },
+            {
+              "name": "voice",
+              "value": "fr-FR-DeniseNeural"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "656cb402-fa02-4ee0-8dce-e33a7cfc2474",
+      "name": "Poll audio highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1270,
+        -140
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fb47919a-e851-4b52-aa96-3e2a098e16c4",
+      "name": "IF audio highlight pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1060,
+        -140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "ad4df801-7852-491b-8ecc-78e9219641cb",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eb0c926e-8a9d-441b-a011-019b51a98d88",
+      "name": "Wait audio highlight",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -850,
+        -20
+      ],
+      "parameters": {
+        "amount": 6,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "c7478a10-dbd8-41c1-8322-63e4b583b296",
+      "name": "Telecharger audio highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -850,
+        -260
+      ],
+      "parameters": {
+        "url": "={{ $('Poll audio highlight').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data_mp3",
+              "fullResponse": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "20fdb1c2-81ec-4f33-862f-e6a277652a4b",
+      "name": "Fusionner image+audio highlight",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -640,
+        0
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      }
+    },
+    {
+      "id": "d5ce13f8-b7c2-4202-91a3-8e0fab34796f",
+      "name": "Construire options highlight",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -430,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst w = $('Preparer highlights').item.json;\n\n// Vitesse de revelation mot-par-mot calculee dynamiquement -- le texte doit finir de se\n// reveler avant la fin du clip, quelle que soit sa longueur (meme methode que vocabag).\n// edge-tts produit du MP3 CBR 48kbps mono constant -> duree exacte = octets*8/48000.\nlet wordRevealSpeed = 0.7;\ntry {\n  const contentLength = parseInt($('Telecharger audio highlight').item.json.headers['content-length'], 10);\n  const audioDuration = (contentLength * 8) / 48000;\n  const text = $('Preparer highlights').item.json.text;\n  const wordCount = text.trim().split(/\\s+/).filter(Boolean).length;\n  if (audioDuration > 0 && wordCount > 1) {\n    wordRevealSpeed = Math.max(0.3, Math.min(5.0, wordCount / (audioDuration * 0.85)));\n  }\n} catch (e) {}\nreturn [{\n  json: {\n    ...w,\n    options_screen: JSON.stringify({\n      text: $('Preparer highlights').item.json.text,\n      text_mode: 'word_by_word',\n      word_reveal_speed: wordRevealSpeed,\n      word_anim: 'fade',\n      text_position: 'bottom',\n      font_size: 60,\n      box: true,\n      box_color: 'black@0.5',\n      enable_image_motion: true,\n      image_motion_effect: 'ken_burns',\n      motion_intensity: 0.4,\n      width: 1080,\n      height: 1920\n    })\n  },\n  binary: { ...$input.item.binary }\n}];\n"
+      }
+    },
+    {
+      "id": "eedf20fa-7b77-46b8-83b5-80d853f65df1",
+      "name": "Creer video highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data_mp3"
+            },
+            {
+              "name": "mode",
+              "value": "image_to_video"
+            },
+            {
+              "name": "options",
+              "value": "={{ $json.options_screen }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ad71d7dd-1951-4381-bd90-0676d4ded734",
+      "name": "Poll video highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -10,
+        0
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "68443a76-229a-4336-b2d1-64f94031cf8a",
+      "name": "IF video highlight pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a8363b72-57c7-4ce6-bedf-c65d3bd8237c",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c7859b8d-b202-4a35-b1fb-6b92bc29de22",
+      "name": "Wait video highlight",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        410,
+        140
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "df7b3d77-8246-44cb-bef1-e9acd72837db",
+      "name": "Telecharger video highlight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        410,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Poll video highlight').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "9976162f-161c-4169-aa12-986f7cca3e33",
+      "name": "Sauver clip highlight",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        620,
+        0
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer highlights').item.json.folder }}_{{ $('Preparer highlights').item.json.highlightIndex }}_h.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "d848f1f4-7c50-484b-a4a7-dadfa13c249c",
+      "name": "Chercher image intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2400,
+        -600
+      ],
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.pexelsQueryIntro }}"
+            },
+            {
+              "name": "orientation",
+              "value": "portrait"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1714bd06-5c85-49d6-9608-89be284d3c53",
+      "name": "Telecharger image intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2190,
+        -600
+      ],
+      "parameters": {
+        "url": "={{ $json.photos[0].src.portrait }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dc76807c-bb30-49ce-af28-14045ac73a98",
+      "name": "Generer audio intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1980,
+        -740
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "text_to_mp3"
+            },
+            {
+              "name": "text",
+              "value": "$('Preparer intro et outro').item.json.introText"
+            },
+            {
+              "name": "lang",
+              "value": "fr"
+            },
+            {
+              "name": "voice",
+              "value": "fr-FR-DeniseNeural"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cdb44308-15b0-496b-9d85-854318bc28a4",
+      "name": "Poll audio intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1770,
+        -740
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e7243c2c-28c4-442f-8ffe-6dc6cd0e928a",
+      "name": "IF audio intro pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1560,
+        -740
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "eb206808-23fa-4416-9788-194eea7d92e8",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0282048-b762-4f0c-b346-2fcfc644bda2",
+      "name": "Wait audio intro",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1350,
+        -620
+      ],
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "d76cb42c-4e27-4519-a783-e9198b5820e5",
+      "name": "Telecharger audio intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1350,
+        -860
+      ],
+      "parameters": {
+        "url": "={{ $('Poll audio intro').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data_mp3",
+              "fullResponse": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "9020f34b-17a4-451d-88ea-dce53fe3420e",
+      "name": "Fusionner image+audio intro",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1140,
+        -600
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      }
+    },
+    {
+      "id": "ee8f4e38-bf40-4380-b9ae-ec150e228c8b",
+      "name": "Construire options intro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -930,
+        -600
+      ],
+      "parameters": {
+        "jsCode": "\nconst w = $('Preparer intro et outro').item.json;\n\n// Vitesse de revelation mot-par-mot calculee dynamiquement -- le texte doit finir de se\n// reveler avant la fin du clip, quelle que soit sa longueur (meme methode que vocabag).\n// edge-tts produit du MP3 CBR 48kbps mono constant -> duree exacte = octets*8/48000.\nlet wordRevealSpeed = 0.7;\ntry {\n  const contentLength = parseInt($('Telecharger audio intro').item.json.headers['content-length'], 10);\n  const audioDuration = (contentLength * 8) / 48000;\n  const text = $('Preparer intro et outro').item.json.introText;\n  const wordCount = text.trim().split(/\\s+/).filter(Boolean).length;\n  if (audioDuration > 0 && wordCount > 1) {\n    wordRevealSpeed = Math.max(0.3, Math.min(5.0, wordCount / (audioDuration * 0.85)));\n  }\n} catch (e) {}\nreturn [{\n  json: {\n    ...w,\n    options_screen: JSON.stringify({\n      text: $('Preparer intro et outro').item.json.introText,\n      text_mode: 'word_by_word',\n      word_reveal_speed: wordRevealSpeed,\n      word_anim: 'fade',\n      text_position: 'bottom',\n      font_size: 64,\n      box: true,\n      box_color: 'black@0.5',\n      enable_image_motion: true,\n      image_motion_effect: 'ken_burns',\n      motion_intensity: 0.4,\n      width: 1080,\n      height: 1920\n    })\n  },\n  binary: { ...$input.item.binary }\n}];\n"
+      }
+    },
+    {
+      "id": "d86ee9dc-34de-498b-a219-60c9c4401071",
+      "name": "Creer video intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -720,
+        -600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data_mp3"
+            },
+            {
+              "name": "mode",
+              "value": "image_to_video"
+            },
+            {
+              "name": "options",
+              "value": "={{ $json.options_screen }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "17f532e6-8b72-4379-8c34-98824e14867c",
+      "name": "Poll video intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -510,
+        -600
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f15fd24f-6e9f-4e9d-bbee-bf2374f407bc",
+      "name": "IF video intro pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -300,
+        -600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b59d703d-0be7-4d51-b430-f8dd8ad7d1b3",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "27e7e702-9746-4bc8-8ef7-7240831fa95e",
+      "name": "Wait video intro",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -90,
+        -460
+      ],
+      "parameters": {
+        "amount": 8,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "f65b3d52-cfca-47ee-9f36-c2e04712b049",
+      "name": "Telecharger video intro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -90,
+        -600
+      ],
+      "parameters": {
+        "url": "={{ $('Poll video intro').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "e3647232-738a-4482-ad43-632ae93a6c02",
+      "name": "Sauver clip intro",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        120,
+        -600
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_0_intro.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "dc463841-3a3c-40d6-b72d-c9ae0bdab3b6",
+      "name": "Chercher image outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2400,
+        250
+      ],
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.pexelsQueryOutro }}"
+            },
+            {
+              "name": "orientation",
+              "value": "portrait"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "892b34c5-164c-4b0f-a23b-30a7441412d6",
+      "name": "Telecharger image outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2190,
+        250
+      ],
+      "parameters": {
+        "url": "={{ $json.photos[0].src.portrait }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "9d24b3d8-f967-442d-b4b4-f16c11b22fa0",
+      "name": "Generer audio outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1980,
+        110
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "text_to_mp3"
+            },
+            {
+              "name": "text",
+              "value": "$('Preparer intro et outro').item.json.outroText"
+            },
+            {
+              "name": "lang",
+              "value": "fr"
+            },
+            {
+              "name": "voice",
+              "value": "fr-FR-DeniseNeural"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "243d2ca1-eb48-4707-81b9-2d13df7a0acc",
+      "name": "Poll audio outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1770,
+        110
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0c1e4564-d676-4d17-9a4e-d2efe5bdb539",
+      "name": "IF audio outro pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1560,
+        110
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "088677bc-a07a-4be2-8426-6293af25ae5e",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e8137e48-cd06-4de1-a57a-70c80d78e697",
+      "name": "Wait audio outro",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1350,
+        230
+      ],
+      "parameters": {
+        "amount": 6,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "7730f655-6215-44af-bd74-0edfb097f21a",
+      "name": "Telecharger audio outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1350,
+        -10
+      ],
+      "parameters": {
+        "url": "={{ $('Poll audio outro').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data_mp3",
+              "fullResponse": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cc993800-77de-471a-90c5-811eabc5aa5f",
+      "name": "Fusionner image+audio outro",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1140,
+        250
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      }
+    },
+    {
+      "id": "f92a6add-e7c6-4d18-9fc2-8923fd8036bb",
+      "name": "Construire options outro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -930,
+        250
+      ],
+      "parameters": {
+        "jsCode": "\nconst w = $('Preparer intro et outro').item.json;\n\n// Vitesse de revelation mot-par-mot calculee dynamiquement -- le texte doit finir de se\n// reveler avant la fin du clip, quelle que soit sa longueur (meme methode que vocabag).\n// edge-tts produit du MP3 CBR 48kbps mono constant -> duree exacte = octets*8/48000.\nlet wordRevealSpeed = 0.7;\ntry {\n  const contentLength = parseInt($('Telecharger audio outro').item.json.headers['content-length'], 10);\n  const audioDuration = (contentLength * 8) / 48000;\n  const text = $('Preparer intro et outro').item.json.outroText;\n  const wordCount = text.trim().split(/\\s+/).filter(Boolean).length;\n  if (audioDuration > 0 && wordCount > 1) {\n    wordRevealSpeed = Math.max(0.3, Math.min(5.0, wordCount / (audioDuration * 0.85)));\n  }\n} catch (e) {}\nreturn [{\n  json: {\n    ...w,\n    options_screen: JSON.stringify({\n      text: $('Preparer intro et outro').item.json.outroText,\n      text_mode: 'word_by_word',\n      word_reveal_speed: wordRevealSpeed,\n      word_anim: 'fade',\n      text_position: 'bottom',\n      font_size: 56,\n      box: true,\n      box_color: 'black@0.5',\n      enable_image_motion: true,\n      image_motion_effect: 'ken_burns',\n      motion_intensity: 0.4,\n      width: 1080,\n      height: 1920\n    })\n  },\n  binary: { ...$input.item.binary }\n}];\n"
+      }
+    },
+    {
+      "id": "56acb152-b2a6-4289-8244-a10cdafd9ee1",
+      "name": "Creer video outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -720,
+        250
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data_mp3"
+            },
+            {
+              "name": "mode",
+              "value": "image_to_video"
+            },
+            {
+              "name": "options",
+              "value": "={{ $json.options_screen }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "294181e6-b148-40f8-b35d-f884e70d5705",
+      "name": "Poll video outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -510,
+        250
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1f2caa6f-c7aa-47e1-8c70-085bf8e337f0",
+      "name": "IF video outro pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -300,
+        250
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d33fd517-0558-4e58-ac82-66f8fa006b66",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d53f4516-b340-45c9-be9e-f08cd48edb0d",
+      "name": "Wait video outro",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -90,
+        390
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "35122cc1-b535-4543-93ca-a1f0a62d2b9f",
+      "name": "Telecharger video outro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -90,
+        250
+      ],
+      "parameters": {
+        "url": "={{ $('Poll video outro').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "67c432ae-4862-4270-9ad5-4374a2e5850d",
+      "name": "Sauver clip outro",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        120,
+        250
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_9_outro.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "7cb7393f-53a5-4332-9b5b-f17ab7b91428",
+      "name": "Chercher image titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2400,
+        550
+      ],
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.pexelsQueryTitre }}"
+            },
+            {
+              "name": "orientation",
+              "value": "portrait"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "045c91b1-869f-44a5-a35b-7f1c713aaf63",
+      "name": "Telecharger image titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2190,
+        550
+      ],
+      "parameters": {
+        "url": "={{ $json.photos[0].src.portrait }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "7bfb48a2-b94c-490c-a3d3-b14a8dc6b279",
+      "name": "Generer audio titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1980,
+        410
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "mode",
+              "value": "text_to_mp3"
+            },
+            {
+              "name": "text",
+              "value": "$('Preparer scene titre').item.json.titleTextAudio"
+            },
+            {
+              "name": "lang",
+              "value": "fr"
+            },
+            {
+              "name": "voice",
+              "value": "fr-FR-DeniseNeural"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a436e9d5-ea4d-4b0f-ac68-f98357100961",
+      "name": "Poll audio titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1770,
+        410
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f46c092a-f059-40f7-9ea7-8eaf3e5d1ee7",
+      "name": "IF audio titre pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1560,
+        410
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "fe29315c-3ae1-43df-99ea-f992cdb0ace8",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dbc89c76-b204-4cd9-8dd1-b29357a294e2",
+      "name": "Wait audio titre",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1350,
+        530
+      ],
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "0b6d37a6-50f1-4079-ae80-521bbc793191",
+      "name": "Telecharger audio titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1350,
+        290
+      ],
+      "parameters": {
+        "url": "={{ $('Poll audio titre').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data_mp3",
+              "fullResponse": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "2cb906c9-b8b5-4aaa-97af-94eb453227a9",
+      "name": "Fusionner image+audio titre",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1140,
+        550
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      }
+    },
+    {
+      "id": "acd3c513-4010-4421-a722-49fe283791c3",
+      "name": "Construire options titre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -930,
+        550
+      ],
+      "parameters": {
+        "jsCode": "\nconst w = $('Preparer scene titre').item.json;\n\n// Vitesse de revelation mot-par-mot calculee dynamiquement -- le texte doit finir de se\n// reveler avant la fin du clip, quelle que soit sa longueur (meme methode que vocabag).\n// edge-tts produit du MP3 CBR 48kbps mono constant -> duree exacte = octets*8/48000.\nlet wordRevealSpeed = 0.7;\ntry {\n  const contentLength = parseInt($('Telecharger audio titre').item.json.headers['content-length'], 10);\n  const audioDuration = (contentLength * 8) / 48000;\n  const text = $('Preparer scene titre').item.json.titleTextAudio;\n  const wordCount = text.trim().split(/\\s+/).filter(Boolean).length;\n  if (audioDuration > 0 && wordCount > 1) {\n    wordRevealSpeed = Math.max(0.3, Math.min(5.0, wordCount / (audioDuration * 0.85)));\n  }\n} catch (e) {}\nreturn [{\n  json: {\n    ...w,\n    options_screen: JSON.stringify({\n      text: $('Preparer scene titre').item.json.titleTextAudio,\n      text_mode: 'word_by_word',\n      word_reveal_speed: wordRevealSpeed,\n      word_anim: 'fade',\n      text_position: 'center',\n      font_size: 68,\n      box: true,\n      box_color: 'black@0.5',\n      enable_image_motion: true,\n      image_motion_effect: 'ken_burns',\n      motion_intensity: 0.4,\n      width: 1080,\n      height: 1920\n    })\n  },\n  binary: { ...$input.item.binary }\n}];\n"
+      }
+    },
+    {
+      "id": "9a68e24b-8151-4db3-9fc1-553cbe90109e",
+      "name": "Creer video titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -720,
+        550
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data_mp3"
+            },
+            {
+              "name": "mode",
+              "value": "image_to_video"
+            },
+            {
+              "name": "options",
+              "value": "={{ $json.options_screen }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d618deb-fda2-43ab-9a41-291f06cc7b1a",
+      "name": "Poll video titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -510,
+        550
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a25eb7ce-ba8c-44e4-89f9-21f1bf08df4a",
+      "name": "IF video titre pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -300,
+        550
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c33722c0-c49b-4eaa-a965-083f2d3ce7bd",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6220e12a-9b6c-4537-9b5f-d867ac74818b",
+      "name": "Wait video titre",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -90,
+        690
+      ],
+      "parameters": {
+        "amount": 8,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "fa70ed1a-d15b-421a-be8a-8db2a403df1e",
+      "name": "Telecharger video titre",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -90,
+        550
+      ],
+      "parameters": {
+        "url": "={{ $('Poll video titre').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a74f3a16-13a3-4a95-bce8-14e4fe165953",
+      "name": "Sauver clip titre",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        120,
+        550
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_0b_titre.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "80e8cf75-f4e4-49a9-b84d-6b5480c0134e",
+      "name": "Lire clip intro (final)",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1600,
+        -300
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_0_intro.mp4",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "563bb482-a4ad-45a3-bd30-57606bc22b47",
+      "name": "Sauver clip accum initial",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1360,
+        -300
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_final.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "5a59e1a9-fc15-4f32-8d8a-45e4b963d3ec",
+      "name": "Preparer etapes fusion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "\nconst folder = $('Preparer sujet').first().json.folder;\nconst clipSuffixes = ['0b_titre','1_h','2_h','3_h','9_outro'];\nreturn clipSuffixes.map(suffix => ({ json: { folder, clipSuffix: suffix } }));\n"
+      }
+    },
+    {
+      "id": "20d03113-a74d-43d6-9847-04969544182f",
+      "name": "Boucle fusion par paires",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -880,
+        -300
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "8594c8fa-8a6e-4b3b-8585-05fab16b39b1",
+      "name": "Lire accum",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        -200
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "=/files/rvm-actu/{{ $json.folder }}_final.mp4",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "719a1c09-9827-4f15-92fe-30ffe19d3881",
+      "name": "Lire clip etape",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        -80
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "=/files/rvm-actu/{{ $json.folder }}_{{ $json.clipSuffix }}.mp4",
+        "options": {
+          "dataPropertyName": "data2"
+        }
+      }
+    },
+    {
+      "id": "7988805f-ba11-4019-be54-2348b443735f",
+      "name": "Fusionner accum+clip",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -400,
+        -140
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2,
+        "options": {}
+      }
+    },
+    {
+      "id": "e8334c0a-7de3-4c92-ba15-cf1eee157062",
+      "name": "Creer video finale",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -160,
+        -140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://rapidvideomaker.com/api/v1/render.php",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "videos[]",
+              "inputDataFieldName": "data2"
+            },
+            {
+              "name": "transition_type",
+              "value": "fade"
+            },
+            {
+              "name": "transition_duration",
+              "value": "0.3"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "95ff5555-0f0d-41ab-88c5-f742e3b9ca6d",
+      "name": "Poll video finale",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        60,
+        -140
+      ],
+      "parameters": {
+        "url": "=https://rapidvideomaker.com/api/v1/jobs.php?job_id={{ $json.job_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b331868c-159b-4450-ae16-08054cb27d1e",
+      "name": "IF video finale prete",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        280,
+        -140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "87b349f5-d8ad-4b60-a0a5-a69b3cd81c4e",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3634076-cba0-4ad5-89e3-9af0d96801f1",
+      "name": "Wait video finale",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "8bfc0c8a-41bc-4f6b-8609-a5137d8d866c",
+      "name": "Telecharger video finale",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        500,
+        -140
+      ],
+      "parameters": {
+        "url": "={{ $('Poll video finale').item.json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "723891be-b700-4852-b546-18519e7ee057",
+      "name": "Sauver video finale",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -140
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_final.mp4",
+        "options": {}
+      }
+    },
+    {
+      "id": "d53f098d-6071-4fd7-894f-a77a79cfc81c",
+      "name": "Preparer metadata json",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $('Preparer sujet').first().json;\nconst io = $('Preparer intro et outro').first().json;\nconst highlights = $('Preparer highlights').all().map(i => ({\n  highlightIndex: i.json.highlightIndex,\n  text: i.json.text\n}));\nreturn [{ json: {\n  folder: topic.folder,\n  topicId: topic.topicId,\n  categorySlug: topic.categorySlug,\n  headline: topic.headline,\n  introText: io.introText,\n  outroText: io.outroText,\n  highlights\n} }];\n"
+      }
+    },
+    {
+      "id": "abe137f5-464a-490b-ae0b-bdf9ebcdea83",
+      "name": "Convertir en fichier json",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        -300
+      ],
+      "parameters": {
+        "operation": "toJson",
+        "binaryPropertyName": "data_json",
+        "options": {}
+      }
+    },
+    {
+      "id": "ffce98fc-a9ad-4c60-a500-f64cd23afcf3",
+      "name": "Sauver metadata json",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        -300
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/rvm-actu/{{ $('Preparer sujet').first().json.folder }}_metadata.json",
+        "dataPropertyName": "data_json",
+        "options": {}
+      }
+    },
+    {
+      "id": "c6b21ad1-7608-48c8-8d51-57171e528e14",
+      "name": "Construire legende Instagram-YouTube",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "jsCode": "\nconst topic = $('Preparer sujet').first().json;\nconst highlights = $('Preparer highlights').all().map(i => i.json);\n\nconst lines = highlights.map(h => `• ${h.text}`).join('\\n');\nconst cta = `Envie d'apprendre à créer des vidéos gratuitement et automatiquement avec l'IA ? Lien dans la bio.`;\nconst hashtags = `#rapidvideomaker #IA #intelligenceartificielle #creationvideo #automatisation #${topic.categorySlug}`;\n\nconst caption = `${topic.headline}\\n\\n${lines}\\n\\n${cta}\\n\\n${hashtags}`;\nreturn [{ json: { caption, videoTitle: topic.headline } }];\n"
+      }
+    },
+    {
+      "id": "37d6a4d4-4884-48d8-adbc-cca5fc626276",
+      "name": "Creer conteneur Instagram (A CONFIGURER)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1180,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.instagram.com/v21.0/TODO_IG_USER_ID/media",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "REELS"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('Poll video finale').last().json.download_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.caption }}"
+            },
+            {
+              "name": "access_token",
+              "value": "CONFIGURE_PRIVATELY"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "52ff8bc8-4912-4ce1-a0ef-58f05eaee465",
+      "name": "Poll conteneur Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1400,
+        100
+      ],
+      "parameters": {
+        "url": "=https://graph.instagram.com/v21.0/{{ $json.id }}?fields=status_code&access_token=CONFIGURE_PRIVATELY",
+        "options": {}
+      }
+    },
+    {
+      "id": "ebc4cef9-84e2-4356-8af6-4c49d6ec6bae",
+      "name": "IF conteneur Instagram pret",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1620,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "ce512edc-cb80-4c61-b7fc-402c1dfd1c95",
+              "leftValue": "={{ $json.status_code }}",
+              "rightValue": "FINISHED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "064b50ff-dfc7-4700-ae94-d26e8bab8e30",
+      "name": "Wait conteneur Instagram",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        240
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "94ec29da-7769-48f4-ae99-c45d83658763",
+      "name": "Publier sur Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1840,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.instagram.com/v21.0/TODO_IG_USER_ID/media_publish?creation_id={{ $('Creer conteneur Instagram (A CONFIGURER)').item.json.id }}&access_token=CONFIGURE_PRIVATELY",
+        "options": {}
+      }
+    },
+    {
+      "id": "bc0be270-b4a0-4efd-b348-2ee0c285b8cf",
+      "name": "Recuperer permalink Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2060,
+        100
+      ],
+      "parameters": {
+        "url": "=https://graph.instagram.com/v21.0/{{ $json.id }}?fields=permalink&access_token=CONFIGURE_PRIVATELY",
+        "options": {}
+      }
+    },
+    {
+      "id": "8f32c2fb-5ac0-41f9-b0f3-690ffbe3c586",
+      "name": "Publier sur YouTube (A CONFIGURER)",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        400
+      ],
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $('Construire legende Instagram-YouTube').item.json.videoTitle }}",
+        "regionCode": "FR",
+        "categoryId": "28",
+        "options": {
+          "description": "={{ $('Construire legende Instagram-YouTube').item.json.caption }}",
+          "privacyStatus": "private"
+        }
+      }
+    },
+    {
+      "id": "05e17705-b6d8-42a0-8ce3-499e3ab13f72",
+      "name": "Sticky Note publication",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        620
+      ],
+      "parameters": {
+        "content": "## Publication Instagram / YouTube -- A CONNECTER\\n\\nCes noeuds sont **volontairement deconnectes** du flux principal : les comptes Instagram et YouTube RapidVideoMaker n'existent pas encore.\\n\\nUne fois les comptes crees :\\n1. Instagram : remplacer `TODO_IG_USER_ID` et `TODO_INSTAGRAM_ACCESS_TOKEN` (4 occurrences) par les vraies valeurs (meme methode que le workflow Vocabag), puis relier `Construire legende Instagram-YouTube` -> `Creer conteneur Instagram (A CONFIGURER)`.\\n2. YouTube : creer une credential OAuth2 YouTube dans n8n (Google Cloud Console), la selectionner sur le noeud `Publier sur YouTube`, puis le relier a `Construire legende Instagram-YouTube`. Video generee en `privacyStatus: private` par defaut -- repasser en `public` une fois teste.\\n3. Toujours tester d'abord via Manual Trigger avec ces noeuds deconnectes (comme pour Vocabag), ne les brancher qu'apres validation manuelle.",
+        "height": 460,
+        "width": 620
+      }
+    },
+    {
+      "id": "087bac7e-56f8-43fe-b23e-fca176c5d8e0",
+      "name": "Sticky Note principal",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -3600,
+        -900
+      ],
+      "parameters": {
+        "content": "## RapidVideoMaker Actu\\n\\nWorkflow de demo produit : genere automatiquement une video (intro + titre + 3 highlights + outro) a partir d'un sujet d'actualite, via l'API publique RapidVideoMaker (text_to_mp3 + image_to_video + fusion par paires, meme methode OOM-safe que le workflow Vocabag).\\n\\n**Sujets FICTIFS pour l'instant** (16 sujets factices codes en dur dans `Choisir sujet`, fichiers dans `/files/rvm-actu-topics/` sur le VPS) -- a remplacer par une vraie source d'actualite (API news) quand disponible.\\n\\nBut : donner envie d'utiliser RapidVideoMaker -- CTA principal en fin de video = decouverte du produit (lien en bio), avec variantes occasionnelles.\\n\\nPublication Instagram/YouTube deconnectee, voir sticky note dediee plus bas.",
+        "height": 380,
+        "width": 560
+      }
+    },
+    {
+      "id": "6a38e4dd-5054-4c41-9b93-b5a5dfbfff21",
+      "name": "Extraire sujet JSON",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -3000,
+        0
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Choisir sujet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Choisir sujet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choisir sujet": {
+      "main": [
+        [
+          {
+            "node": "Lire sujet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire sujet": {
+      "main": [
+        [
+          {
+            "node": "Extraire sujet JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer sujet": {
+      "main": [
+        [
+          {
+            "node": "Preparer intro et outro",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparer scene titre",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparer highlights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer highlights": {
+      "main": [
+        [
+          {
+            "node": "Boucle sur les highlights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Boucle sur les highlights": {
+      "main": [
+        [
+          {
+            "node": "Reduire a 1 item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chercher image highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher image highlight": {
+      "main": [
+        [
+          {
+            "node": "Telecharger image highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger image highlight": {
+      "main": [
+        [
+          {
+            "node": "Generer audio highlight",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fusionner image+audio highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generer audio highlight": {
+      "main": [
+        [
+          {
+            "node": "Poll audio highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll audio highlight": {
+      "main": [
+        [
+          {
+            "node": "IF audio highlight pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF audio highlight pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger audio highlight",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait audio highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait audio highlight": {
+      "main": [
+        [
+          {
+            "node": "Poll audio highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger audio highlight": {
+      "main": [
+        [
+          {
+            "node": "Fusionner image+audio highlight",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner image+audio highlight": {
+      "main": [
+        [
+          {
+            "node": "Construire options highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construire options highlight": {
+      "main": [
+        [
+          {
+            "node": "Creer video highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer video highlight": {
+      "main": [
+        [
+          {
+            "node": "Poll video highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll video highlight": {
+      "main": [
+        [
+          {
+            "node": "IF video highlight pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF video highlight pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger video highlight",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait video highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait video highlight": {
+      "main": [
+        [
+          {
+            "node": "Poll video highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger video highlight": {
+      "main": [
+        [
+          {
+            "node": "Sauver clip highlight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sauver clip highlight": {
+      "main": [
+        [
+          {
+            "node": "Boucle sur les highlights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher image intro": {
+      "main": [
+        [
+          {
+            "node": "Telecharger image intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger image intro": {
+      "main": [
+        [
+          {
+            "node": "Generer audio intro",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fusionner image+audio intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generer audio intro": {
+      "main": [
+        [
+          {
+            "node": "Poll audio intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll audio intro": {
+      "main": [
+        [
+          {
+            "node": "IF audio intro pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF audio intro pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger audio intro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait audio intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait audio intro": {
+      "main": [
+        [
+          {
+            "node": "Poll audio intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger audio intro": {
+      "main": [
+        [
+          {
+            "node": "Fusionner image+audio intro",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner image+audio intro": {
+      "main": [
+        [
+          {
+            "node": "Construire options intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construire options intro": {
+      "main": [
+        [
+          {
+            "node": "Creer video intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer video intro": {
+      "main": [
+        [
+          {
+            "node": "Poll video intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll video intro": {
+      "main": [
+        [
+          {
+            "node": "IF video intro pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF video intro pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger video intro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait video intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait video intro": {
+      "main": [
+        [
+          {
+            "node": "Poll video intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger video intro": {
+      "main": [
+        [
+          {
+            "node": "Sauver clip intro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer intro et outro": {
+      "main": [
+        [
+          {
+            "node": "Chercher image intro",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Chercher image outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher image outro": {
+      "main": [
+        [
+          {
+            "node": "Telecharger image outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger image outro": {
+      "main": [
+        [
+          {
+            "node": "Generer audio outro",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fusionner image+audio outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generer audio outro": {
+      "main": [
+        [
+          {
+            "node": "Poll audio outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll audio outro": {
+      "main": [
+        [
+          {
+            "node": "IF audio outro pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF audio outro pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger audio outro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait audio outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait audio outro": {
+      "main": [
+        [
+          {
+            "node": "Poll audio outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger audio outro": {
+      "main": [
+        [
+          {
+            "node": "Fusionner image+audio outro",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner image+audio outro": {
+      "main": [
+        [
+          {
+            "node": "Construire options outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construire options outro": {
+      "main": [
+        [
+          {
+            "node": "Creer video outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer video outro": {
+      "main": [
+        [
+          {
+            "node": "Poll video outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll video outro": {
+      "main": [
+        [
+          {
+            "node": "IF video outro pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF video outro pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger video outro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait video outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait video outro": {
+      "main": [
+        [
+          {
+            "node": "Poll video outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger video outro": {
+      "main": [
+        [
+          {
+            "node": "Sauver clip outro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher image titre": {
+      "main": [
+        [
+          {
+            "node": "Telecharger image titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger image titre": {
+      "main": [
+        [
+          {
+            "node": "Generer audio titre",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fusionner image+audio titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generer audio titre": {
+      "main": [
+        [
+          {
+            "node": "Poll audio titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll audio titre": {
+      "main": [
+        [
+          {
+            "node": "IF audio titre pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF audio titre pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger audio titre",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait audio titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait audio titre": {
+      "main": [
+        [
+          {
+            "node": "Poll audio titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger audio titre": {
+      "main": [
+        [
+          {
+            "node": "Fusionner image+audio titre",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner image+audio titre": {
+      "main": [
+        [
+          {
+            "node": "Construire options titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construire options titre": {
+      "main": [
+        [
+          {
+            "node": "Creer video titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer video titre": {
+      "main": [
+        [
+          {
+            "node": "Poll video titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll video titre": {
+      "main": [
+        [
+          {
+            "node": "IF video titre pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF video titre pret": {
+      "main": [
+        [
+          {
+            "node": "Telecharger video titre",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait video titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait video titre": {
+      "main": [
+        [
+          {
+            "node": "Poll video titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger video titre": {
+      "main": [
+        [
+          {
+            "node": "Sauver clip titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer scene titre": {
+      "main": [
+        [
+          {
+            "node": "Chercher image titre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reduire a 1 item": {
+      "main": [
+        [
+          {
+            "node": "Lire clip intro (final)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire clip intro (final)": {
+      "main": [
+        [
+          {
+            "node": "Sauver clip accum initial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sauver clip accum initial": {
+      "main": [
+        [
+          {
+            "node": "Preparer etapes fusion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer etapes fusion": {
+      "main": [
+        [
+          {
+            "node": "Boucle fusion par paires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Boucle fusion par paires": {
+      "main": [
+        [
+          {
+            "node": "Preparer metadata json",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Construire legende Instagram-YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lire accum",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lire clip etape",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire accum": {
+      "main": [
+        [
+          {
+            "node": "Fusionner accum+clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire clip etape": {
+      "main": [
+        [
+          {
+            "node": "Fusionner accum+clip",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fusionner accum+clip": {
+      "main": [
+        [
+          {
+            "node": "Creer video finale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer video finale": {
+      "main": [
+        [
+          {
+            "node": "Poll video finale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll video finale": {
+      "main": [
+        [
+          {
+            "node": "IF video finale prete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF video finale prete": {
+      "main": [
+        [
+          {
+            "node": "Telecharger video finale",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait video finale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait video finale": {
+      "main": [
+        [
+          {
+            "node": "Poll video finale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telecharger video finale": {
+      "main": [
+        [
+          {
+            "node": "Sauver video finale",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sauver video finale": {
+      "main": [
+        [
+          {
+            "node": "Boucle fusion par paires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer metadata json": {
+      "main": [
+        [
+          {
+            "node": "Convertir en fichier json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convertir en fichier json": {
+      "main": [
+        [
+          {
+            "node": "Sauver metadata json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creer conteneur Instagram (A CONFIGURER)": {
+      "main": [
+        [
+          {
+            "node": "Poll conteneur Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll conteneur Instagram": {
+      "main": [
+        [
+          {
+            "node": "IF conteneur Instagram pret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF conteneur Instagram pret": {
+      "main": [
+        [
+          {
+            "node": "Publier sur Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait conteneur Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait conteneur Instagram": {
+      "main": [
+        [
+          {
+            "node": "Poll conteneur Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publier sur Instagram": {
+      "main": [
+        [
+          {
+            "node": "Recuperer permalink Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraire sujet JSON": {
+      "main": [
+        [
+          {
+            "node": "Preparer sujet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v2"
+  }
+}

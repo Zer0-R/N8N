@@ -1,0 +1,1436 @@
+{
+  "id": "Zy0MXYhCnpkProtw",
+  "name": "VocaBag — Images du dossier · Instagram",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b1792e79-c492-518a-8528-0e092344b8f6",
+      "name": "Chaque jour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "10 12 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0319a9c5-a1b5-5f5f-ba78-be19e9c15633",
+      "name": "Entrée",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1c2fe52f-33c1-5f0b-91d7-b3fcacc49fc6",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{low_stock:5}}];"
+      }
+    },
+    {
+      "id": "3a7c6208-2e6d-5c30-8140-50b3c983a594",
+      "name": "IG · Sélectionner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/next",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"platform\":\"instagram\",\"source_approved\":true,\"prepared_only\":true}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      }
+    },
+    {
+      "id": "c713cd14-ea88-5200-9807-f1bf1748befb",
+      "name": "IG · Contrôler sélection",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if($json.error)throw new Error($json.error);if($json.ready&&(!$json.source_path||!$json.source_json||!$json.caption||$json.caption.length>2200))throw new Error('Image, JSON ou description invalide');return $input.all();"
+      }
+    },
+    {
+      "id": "05f775e9-2472-577f-9962-18736fb95e27",
+      "name": "IG · Image disponible ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d35cec8c-51e2-4404-807f-09ae0bb17f86",
+              "leftValue": "={{ $json.ready === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6218a564-c3d2-5b24-ab19-3fdfc0abc3f5",
+      "name": "IG · Créer image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.is_album ? '' : $('IG · Sélectionner').first().json.caption }}"
+            },
+            {
+              "name": "is_carousel_item",
+              "value": "={{ $json.is_album ? 'true' : 'false' }}"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi"
+      }
+    },
+    {
+      "id": "dd588c0b-610f-56df-b0fe-101d7bcfffe6",
+      "name": "IG · Vérifier conteneur",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if (!$json.id) throw new Error('Création image Instagram refusée : '+JSON.stringify($json)); return $input.all();"
+      }
+    },
+    {
+      "id": "a0f71dc5-1bc1-5ce3-bcd8-04c49b69af7e",
+      "name": "IG · Attendre",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "d5781608-2abf-589e-b35c-23da82dc5d40",
+      "name": "IG · Statut",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1620,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $(\"IG · Créer image\").first().json.id }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi"
+      }
+    },
+    {
+      "id": "40fedd21-02f3-59a3-9cff-38cd8cf63214",
+      "name": "IG · Prêt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if ($json.status_code !== 'FINISHED') throw new Error('Conteneur Instagram à vérifier avant reprise : '+JSON.stringify($json)); return $input.all();"
+      }
+    },
+    {
+      "id": "97ecc6ee-cf41-5276-a8eb-508e388d7847",
+      "name": "IG · Publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media_publish",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('IG · Cible').first().json.id }}"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi"
+      }
+    },
+    {
+      "id": "edf812cc-1ba9-5fe4-8621-df2b761b326f",
+      "name": "IG · Enregistrer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/finish",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({platform:'instagram',asset:$('IG · Sélectionner').first().json.asset,token:$('IG · Sélectionner').first().json.token,remote_id:$json.id || '',detail:JSON.stringify($json).slice(0,500)}) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      }
+    },
+    {
+      "id": "d15745cc-1148-5519-af7a-86238872bd8b",
+      "name": "IG · Confirmer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if (!$json.ok) throw new Error('Publication incertaine : vérifier le réseau et le registre avant toute reprise. '+JSON.stringify($json)); return $input.all();"
+      }
+    },
+    {
+      "id": "1fa747a5-c7b3-5daa-b102-51edabb1e44f",
+      "name": "IG · Stock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const s=$('IG · Sélectionner').first().json;if(s.status === 'reserved' || s.status === 'uncertain') throw new Error('Envoi antérieur à vérifier, aucune republication automatique.');if(s.remaining < $('Config').first().json.low_stock) throw new Error('Stock images VocaBag faible : '+s.remaining+' image(s) disponible(s). '+JSON.stringify(s.errors||[]));return [{json:{ok:true}}];"
+      }
+    },
+    {
+      "id": "84267f1b-6d07-5d15-a528-bc0e36414230",
+      "name": "IG · Article",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/blog",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({asset:$('IG · Sélectionner').first().json.asset}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "eb109106-a8c6-5c12-afb5-588d8ccffc87",
+      "name": "IG · Vérifier article",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if (!$json.ok) throw new Error('Image publiée, article à reprendre : '+JSON.stringify($json));return $input.all();"
+      }
+    },
+    {
+      "id": "46eb7ef4-849b-53cf-9f5e-8fc4f2a805a5",
+      "name": "IG · Qualité avant création",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/source-check",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({asset:$('IG · Sélectionner').first().json.asset,token:$('IG · Sélectionner').first().json.token,prepared_only:true,stage:'before_create'}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "3cb2745e-2c4a-5b1f-8f0a-97edcf826245",
+      "name": "IG · Contrôler qualité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if(!$json.ok)throw new Error('Contrôle technique : '+($json.reason||'image/JSON invalide'));return $input.all();"
+      }
+    },
+    {
+      "id": "bb58c5d0-69d1-50bf-8fa6-ef581d3e7b3a",
+      "name": "IG · Qualité avant envoi",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/source-check",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({asset:$('IG · Sélectionner').first().json.asset,token:$('IG · Sélectionner').first().json.token,prepared_only:true,stage:'before_publish'}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "f244cda5-dca7-548b-95df-e38bf6efb754",
+      "name": "IG · Confirmer qualité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if(!$json.ok)throw new Error('Contrôle technique : '+($json.reason||'image/JSON invalide'));return $input.all();"
+      }
+    },
+    {
+      "id": "fde5d2d4-12c7-5d50-8935-c8bd78fb12ac",
+      "name": "Préparation dossier · Bloqué ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation dossier · Bloqué ?",
+              "leftValue": "={{ $json.status === 'preparation_required' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3e0d6c6b-379c-50b6-823b-b2e7d2435d68",
+      "name": "Préparation dossier · Avertir ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation dossier · Avertir ?",
+              "leftValue": "={{ $json.notification?.needed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a44db9ab-6b4a-59a1-877f-1ecfa98e9b2d",
+      "name": "Préparation dossier · Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const x=$json;const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return [{json:{...x,texte:'📚 VocaBag — préparation manuelle requise\\nCarrousel : '+e(x.carousel_id)+'\\nDossier : '+e(x.folder)+'\\nMotif : '+e(x.reason)+'\\n\\nCommande :\\n<code>'+e(x.command)+'</code>\\n\\nAucune publication effectuée. Relance le workflow après préparation.'}}];"
+      }
+    },
+    {
+      "id": "4bcc85c7-2139-5040-8a2e-9b7800543ee7",
+      "name": "Préparation dossier · Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "632a501a-5240-5db1-b852-271ca9555443",
+      "name": "Préparation dossier · Notification reçue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/carousels/notification-ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Préparation dossier · Message').first().json.notification) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "b07d9de7-d47d-588d-9d46-9408e83227b7",
+      "name": "Préparation dossier · En attente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:true,published:false,status:'awaiting_preparation',carousel_id:$('IG · Sélectionner').first().json.carousel_id,reason:$('IG · Sélectionner').first().json.reason,command:$('IG · Sélectionner').first().json.command}}];"
+      }
+    },
+    {
+      "id": "8fad0739-0705-51d7-a026-7fd4fdeaec5a",
+      "name": "Préparation before_create · Bloqué ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation before_create · Bloqué ?",
+              "leftValue": "={{ $json.status === 'preparation_required' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d8208db9-2840-5730-83be-c192668267ea",
+      "name": "Préparation before_create · Avertir ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation before_create · Avertir ?",
+              "leftValue": "={{ $json.notification?.needed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c7613cd4-5582-5dec-b323-ca1d325e67a1",
+      "name": "Préparation before_create · Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const x=$json;const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return [{json:{...x,texte:'📚 VocaBag — préparation manuelle requise\\nCarrousel : '+e(x.carousel_id)+'\\nDossier : '+e(x.folder)+'\\nMotif : '+e(x.reason)+'\\n\\nCommande :\\n<code>'+e(x.command)+'</code>\\n\\nAucune publication effectuée. Relance le workflow après préparation.'}}];"
+      }
+    },
+    {
+      "id": "346c1c9a-d844-581e-9786-4dfa4ff42674",
+      "name": "Préparation before_create · Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "bcd07205-a3a2-509e-a39b-149ec5aa4fe9",
+      "name": "Préparation before_create · Notification reçue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/carousels/notification-ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Préparation before_create · Message').first().json.notification) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "7f817902-845c-5564-b6a0-c85d02c5279a",
+      "name": "Préparation before_create · En attente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:true,published:false,status:'awaiting_preparation',carousel_id:$('IG · Qualité avant création').first().json.carousel_id,reason:$('IG · Qualité avant création').first().json.reason,command:$('IG · Qualité avant création').first().json.command}}];"
+      }
+    },
+    {
+      "id": "65faad4b-e68d-5920-87bf-2b08826d0ea4",
+      "name": "Préparation before_publish · Bloqué ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation before_publish · Bloqué ?",
+              "leftValue": "={{ $json.status === 'preparation_required' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "74f3471b-4fbb-5901-9208-4fe54ad5e49f",
+      "name": "Préparation before_publish · Avertir ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Préparation before_publish · Avertir ?",
+              "leftValue": "={{ $json.notification?.needed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e8782122-7de1-5001-8f9a-3132ef4a870b",
+      "name": "Préparation before_publish · Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const x=$json;const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return [{json:{...x,texte:'📚 VocaBag — préparation manuelle requise\\nCarrousel : '+e(x.carousel_id)+'\\nDossier : '+e(x.folder)+'\\nMotif : '+e(x.reason)+'\\n\\nCommande :\\n<code>'+e(x.command)+'</code>\\n\\nAucune publication effectuée. Relance le workflow après préparation.'}}];"
+      }
+    },
+    {
+      "id": "2483ad3e-d470-5fc5-b3a2-3bcd3be3f1dc",
+      "name": "Préparation before_publish · Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "67494467-e1aa-51fc-bd6f-7ec2fe576db4",
+      "name": "Préparation before_publish · Notification reçue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/carousels/notification-ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Préparation before_publish · Message').first().json.notification) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "69c3623b-5853-5e9b-a5cb-fa21c5ebeb5f",
+      "name": "Préparation before_publish · En attente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{ok:true,published:false,status:'awaiting_preparation',carousel_id:$('IG · Qualité avant envoi').first().json.carousel_id,reason:$('IG · Qualité avant envoi').first().json.reason,command:$('IG · Qualité avant envoi').first().json.command}}];"
+      }
+    },
+    {
+      "id": "bae69a4d-e9e3-5ee7-b009-9df1b7e5916a",
+      "name": "IG · Slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const s=$('IG · Sélectionner').first().json;const urls=s.image_urls;if(!Array.isArray(urls)||!urls.length||urls.length>10)throw new Error('Liste de slides invalide');return urls.map((image_url,index)=>({json:{image_url,index,is_album:urls.length>1}}));"
+      }
+    },
+    {
+      "id": "d1525996-6359-5aa5-80fc-77fcd08faf8b",
+      "name": "IG · Rassembler slides",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const s=$('IG · Sélectionner').first().json;const list=$input.all().map((it,i)=>({id:it.json.id,index:$('IG · Slides').itemMatching(i).json.index})).sort((a,b)=>a.index-b.index);if(list.length!==s.slide_count||list.some((v,i)=>!v.id||v.index!==i)||new Set(list.map(v=>v.id)).size!==list.length)throw new Error('Album incomplet ou ordre invalide');return [{json:{id:list[0].id,children:list.map(v=>v.id),is_album:list.length>1}}];"
+      }
+    },
+    {
+      "id": "eaf3d45d-d035-5a36-abe0-8226ac8c430e",
+      "name": "IG · Album ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "IG · Album ?",
+              "leftValue": "={{ $json.is_album === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5af7c5ae-150e-59c5-831e-03e304319c44",
+      "name": "IG · Cible",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if(!$json.id)throw new Error('Conteneur Instagram absent');return $input.all();"
+      }
+    },
+    {
+      "id": "vb-prepared-album",
+      "name": "IG · Créer album",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "CAROUSEL"
+            },
+            {
+              "name": "children",
+              "value": "={{ $json.children.join(',') }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('IG · Sélectionner').first().json.caption }}"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi"
+      }
+    }
+  ],
+  "connections": {
+    "Chaque jour": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrée": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "IG · Sélectionner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Sélectionner": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · Bloqué ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Contrôler sélection": {
+      "main": [
+        [
+          {
+            "node": "IG · Image disponible ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Image disponible ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Qualité avant création",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Créer image": {
+      "main": [
+        [
+          {
+            "node": "IG · Rassembler slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Vérifier conteneur": {
+      "main": [
+        [
+          {
+            "node": "IG · Attendre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Attendre": {
+      "main": [
+        [
+          {
+            "node": "IG · Statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Statut": {
+      "main": [
+        [
+          {
+            "node": "IG · Prêt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Prêt": {
+      "main": [
+        [
+          {
+            "node": "IG · Qualité avant envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier": {
+      "main": [
+        [
+          {
+            "node": "IG · Enregistrer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Enregistrer": {
+      "main": [
+        [
+          {
+            "node": "IG · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "IG · Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Article": {
+      "main": [
+        [
+          {
+            "node": "IG · Vérifier article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Vérifier article": {
+      "main": [
+        [
+          {
+            "node": "IG · Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Qualité avant création": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · Bloqué ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Contrôler qualité": {
+      "main": [
+        [
+          {
+            "node": "IG · Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Qualité avant envoi": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · Bloqué ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Confirmer qualité": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation dossier · Bloqué ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · Avertir ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Contrôler sélection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation dossier · Avertir ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Préparation dossier · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation dossier · Message": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation dossier · Telegram": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · Notification reçue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation dossier · Notification reçue": {
+      "main": [
+        [
+          {
+            "node": "Préparation dossier · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_create · Bloqué ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · Avertir ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Contrôler qualité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_create · Avertir ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Préparation before_create · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_create · Message": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_create · Telegram": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · Notification reçue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_create · Notification reçue": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_create · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_publish · Bloqué ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · Avertir ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Confirmer qualité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_publish · Avertir ?": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Préparation before_publish · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_publish · Message": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_publish · Telegram": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · Notification reçue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparation before_publish · Notification reçue": {
+      "main": [
+        [
+          {
+            "node": "Préparation before_publish · En attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Slides": {
+      "main": [
+        [
+          {
+            "node": "IG · Créer image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Rassembler slides": {
+      "main": [
+        [
+          {
+            "node": "IG · Album ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Album ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Créer album",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Cible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Créer album": {
+      "main": [
+        [
+          {
+            "node": "IG · Cible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Cible": {
+      "main": [
+        [
+          {
+            "node": "IG · Vérifier conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "VbErreursAlerte1",
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "JkrJVjjIDfZJHRiz",
+  "name": "Coran — test alertes Telegram (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "6b5b8d5f-84f7-4859-a833-eb05be72234f",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8e6443fb-d716-44f0-bc2e-d3114c742a86",
+      "name": "messages test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [\n  { json: { texte: '✅ <b>Alertes Coran</b> : le bot est branché. Tu recevras ici un message à chaque vidéo publiée (TikTok, YouTube, Instagram) et une alerte en cas de problème.' } },\n  { json: { texte: '🟢 <b>Instagram</b> @versescape00 : vidéo publiée\\nSurah An-Nahl 16:114-115\\nFormat : vertical 1080x1920 (video v1 agrandie, avec en-tete)\\nhttps://www.instagram.com/reel/De3mIRlE883/\\nCoran v1 (8h)\\n\\n(exemple, reprise de la publication de ce matin)' } },\n];"
+      }
+    },
+    {
+      "id": "dfed3d7b-b6bd-4614-adae-e1ab943dc81a",
+      "name": "envoyer telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "5946343951",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "messages test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "messages test": {
+      "main": [
+        [
+          {
+            "node": "envoyer telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}

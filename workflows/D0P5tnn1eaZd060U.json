@@ -1,0 +1,169 @@
+{
+  "id": "D0P5tnn1eaZd060U",
+  "name": "VocaBag — Mesurer les images Instagram à 48h et 7j",
+  "active": false,
+  "nodes": [
+    {
+      "id": "994d26af-6d81-5ac1-a02f-03033203bb08",
+      "name": "Toutes les heures",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "25 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "52715c26-3d45-5710-9279-fda331f8d42d",
+      "name": "Échéances",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/metrics-due",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "766ce876-2cb1-5dbb-9d41-2a1e36abd101",
+      "name": "Mesures dues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if(!$json.ok)throw new Error('Échéances indisponibles');return $json.jobs.map(json=>({json}));"
+      }
+    },
+    {
+      "id": "45b07309-4f1e-5947-b431-441ea4b2ebf1",
+      "name": "Lire métrique",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $json.remote_id }}/insights",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "={{ $json.metric }}"
+            }
+          ]
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "00b420e1-51b7-5c41-9473-e024243bcd15",
+      "name": "Conserver mesure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/metrics-save",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({asset:$('Mesures dues').item.json.asset,window:$('Mesures dues').item.json.window,metric:$('Mesures dues').item.json.metric,response:$json}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Toutes les heures": {
+      "main": [
+        [
+          {
+            "node": "Échéances",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Échéances": {
+      "main": [
+        [
+          {
+            "node": "Mesures dues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mesures dues": {
+      "main": [
+        [
+          {
+            "node": "Lire métrique",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire métrique": {
+      "main": [
+        [
+          {
+            "node": "Conserver mesure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "VbErreursAlerte1",
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  }
+}

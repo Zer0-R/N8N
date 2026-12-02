@@ -1,0 +1,10 @@
+*.sqlite*
+*.env
+.env
+*.key
+*.gpg
+*.tar*
+credentials*.json
+config
+private/
+restore*/

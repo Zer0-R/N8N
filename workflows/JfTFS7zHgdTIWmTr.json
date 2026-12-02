@@ -1,0 +1,228 @@
+{
+  "id": "JfTFS7zHgdTIWmTr",
+  "name": "Coran — test Instagram account 3 (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "f4dfa301-646b-4dd6-8e45-da7b3f55448f",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "40771716-1d71-45b5-a1a0-e1209f0f3d11",
+      "name": "qui est le compte",
+      "type": "@mookielianhd/n8n-nodes-instagram.instagram",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "auth",
+        "operation": "getMe",
+        "graphApiVersion": "v23.0"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "bd7e7a13-5289-41fa-ba4b-f8314bcb6c07",
+      "name": "pages et comptes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,instagram_business_account{id,username,name}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "https://graph.facebook.com/v23.0/me/accounts"
+      }
+    },
+    {
+      "id": "57ad586f-dba9-4b39-a0d1-13aa1c4ea399",
+      "name": "creer conteneur reel (sans publier)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        200
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "REELS"
+            },
+            {
+              "name": "video_url",
+              "value": "https://rapidvideomaker.com/api/download.php?job_id=324b5d60d8e9cb0da8bd49beed5b3c8e"
+            },
+            {
+              "name": "caption",
+              "value": "Test"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "method": "POST",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "url": "https://graph.facebook.com/v23.0/17841416942217581/media"
+      }
+    },
+    {
+      "id": "cb954f75-b53a-47df-90df-5b6072ac1809",
+      "name": "attendre",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        750,
+        200
+      ],
+      "parameters": {
+        "amount": 45
+      }
+    },
+    {
+      "id": "990acff8-2473-4085-9d3a-2198d65318af",
+      "name": "statut conteneur",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "method": "GET",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "=https://graph.facebook.com/v23.0/{{ $('creer conteneur reel (sans publier)').first().json.id }}"
+      }
+    },
+    {
+      "id": "4b38be22-fd89-40ed-9a2e-86b60d8c2321",
+      "name": "lien video encore valide ?",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        400
+      ],
+      "parameters": {
+        "method": "HEAD",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "url": "https://rapidvideomaker.com/api/download.php?job_id=324b5d60d8e9cb0da8bd49beed5b3c8e"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "qui est le compte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "creer conteneur reel (sans publier)": {
+      "main": [
+        [
+          {
+            "node": "attendre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "attendre": {
+      "main": [
+        [
+          {
+            "node": "statut conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "qui est le compte": {
+      "main": [
+        [
+          {
+            "node": "lien video encore valide ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}

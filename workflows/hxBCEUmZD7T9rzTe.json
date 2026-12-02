@@ -1,0 +1,602 @@
+{
+  "id": "hxBCEUmZD7T9rzTe",
+  "name": "Coran — test stories IG/FB sans publier (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "de68cb18-6b69-4ddd-a952-e8b5228115d0",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "02673e41-7c61-4028-b5ff-4f2f55a29343",
+      "name": "media reel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.facebook.com/v23.0/18112262297601765",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "media_url,media_type,permalink"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fefc03e4-0168-44b3-acd9-445c282eff3c",
+      "name": "page token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.facebook.com/v23.0/1309087245631151",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "access_token"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a895fe1c-4204-4896-9a97-a4ffa1508ccd",
+      "name": "telecharger video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('media reel').first().json.media_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4809bd82-15f0-4867-a343-fa070110b3ae",
+      "name": "taille",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nreturn [{ json: { size: buf.length, mime: $input.first().binary.data.mimeType }, binary: $input.first().binary }];"
+      }
+    },
+    {
+      "id": "331f992c-cc91-4b28-a98b-046dcd73a298",
+      "name": "ig story conteneur url",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841416942217581/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "STORIES"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('media reel').first().json.media_url }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5cca8628-4051-4700-ab89-fbffce176f96",
+      "name": "ig story conteneur binaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841416942217581/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "STORIES"
+            },
+            {
+              "name": "upload_type",
+              "value": "resumable"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "78d09dc6-7849-467d-ad12-fed805f5886c",
+      "name": "binaire 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {}, binary: $('taille').first().binary }];"
+      }
+    },
+    {
+      "id": "31c642c4-1219-4a99-aace-34d8a0095096",
+      "name": "ig envoi binaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('ig story conteneur binaire').first().json.uri }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=OAuth {{ $('page token').first().json.access_token }}"
+            },
+            {
+              "name": "offset",
+              "value": "0"
+            },
+            {
+              "name": "file_size",
+              "value": "={{ $('taille').first().json.size }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "bee97107-1450-4a62-b77c-133c610ba2d1",
+      "name": "fb story start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/1309087245631151/video_stories",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "start"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page token').first().json.access_token }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "db8ccaf6-a95c-421b-959d-155e6e328e13",
+      "name": "binaire 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {}, binary: $('taille').first().binary }];"
+      }
+    },
+    {
+      "id": "9db35854-9173-45ea-bf22-7fe299a7da30",
+      "name": "fb story envoi binaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('fb story start').first().json.upload_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=OAuth {{ $('page token').first().json.access_token }}"
+            },
+            {
+              "name": "offset",
+              "value": "0"
+            },
+            {
+              "name": "file_size",
+              "value": "={{ $('taille').first().json.size }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4930b5ad-9903-480f-80c8-19309ac0caab",
+      "name": "attendre 40s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "amount": 40
+      }
+    },
+    {
+      "id": "73f37caf-ecc0-470b-bdb7-05f50f06d793",
+      "name": "statut conteneur url",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('ig story conteneur url').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5b204f81-138c-406b-9a29-5f5e90450c5e",
+      "name": "statut conteneur binaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('ig story conteneur binaire').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "19aa0325-9627-4e18-a7b5-97949cf1a9ac",
+      "name": "fb statut video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('fb story start').first().json.video_id }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page token').first().json.access_token }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "83d85099-63e8-459c-89e9-ab8161152bfa",
+      "name": "fb supprimer video test",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('fb story start').first().json.video_id }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "={{ $('page token').first().json.access_token }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "media reel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "media reel": {
+      "main": [
+        [
+          {
+            "node": "page token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "page token": {
+      "main": [
+        [
+          {
+            "node": "telecharger video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "telecharger video": {
+      "main": [
+        [
+          {
+            "node": "taille",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "taille": {
+      "main": [
+        [
+          {
+            "node": "ig story conteneur url",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ig story conteneur url": {
+      "main": [
+        [
+          {
+            "node": "ig story conteneur binaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ig story conteneur binaire": {
+      "main": [
+        [
+          {
+            "node": "binaire 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "binaire 1": {
+      "main": [
+        [
+          {
+            "node": "ig envoi binaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ig envoi binaire": {
+      "main": [
+        [
+          {
+            "node": "fb story start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fb story start": {
+      "main": [
+        [
+          {
+            "node": "binaire 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "binaire 2": {
+      "main": [
+        [
+          {
+            "node": "fb story envoi binaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fb story envoi binaire": {
+      "main": [
+        [
+          {
+            "node": "attendre 40s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "attendre 40s": {
+      "main": [
+        [
+          {
+            "node": "statut conteneur url",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "statut conteneur url": {
+      "main": [
+        [
+          {
+            "node": "statut conteneur binaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "statut conteneur binaire": {
+      "main": [
+        [
+          {
+            "node": "fb statut video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fb statut video": {
+      "main": [
+        [
+          {
+            "node": "fb supprimer video test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true
+  }
+}

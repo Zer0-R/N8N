@@ -1,0 +1,196 @@
+{
+  "id": "CwG8qJDaAnDgGJP6",
+  "name": "VocaBag — Relire les brouillons Instagram",
+  "active": false,
+  "nodes": [
+    {
+      "id": "187669c8-8675-54ee-8068-a6c39d4bc305",
+      "name": "Aperçu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "vb-images-review",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "ae9dc815-de53-535e-b5c1-955c01b7bc37",
+      "name": "Aperçu · Service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/editorial-review",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.query || {}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "08abfc22-6c6f-5701-b4bb-240f5cb40152",
+      "name": "Aperçu · Réponse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "dafe2352-6fa9-518d-94a6-5d7f3ad3276d",
+      "name": "Relecture",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vb-images-review",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "18f9f12d-65ec-5f4f-be33-44f32d3714fa",
+      "name": "Relecture · Service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/editorial-review-action",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || {}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "21dec7e8-6827-5bb0-8f2e-20534029837f",
+      "name": "Relecture · Réponse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Aperçu": {
+      "main": [
+        [
+          {
+            "node": "Aperçu · Service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aperçu · Service": {
+      "main": [
+        [
+          {
+            "node": "Aperçu · Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relecture": {
+      "main": [
+        [
+          {
+            "node": "Relecture · Service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relecture · Service": {
+      "main": [
+        [
+          {
+            "node": "Relecture · Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

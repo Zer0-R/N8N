@@ -1,0 +1,236 @@
+{
+  "id": "a65d3eb62815ad98",
+  "name": "FROUTNA — Episode Post Production",
+  "active": false,
+  "nodes": [
+    {
+      "id": "63ca3db4-a3bc-4e7f-b050-765677ac459c",
+      "name": "Lancer manuellement",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bfd6fa5f-139f-457b-9633-64092ef040bf",
+      "name": "Choisir série et épisodes",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"series\": \"MS01\", \"episodes\": [\"EP01\"]}"
+      }
+    },
+    {
+      "id": "59234c23-bc98-4caa-a493-d40a216b93f9",
+      "name": "Soumettre les épisodes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        450,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.18.0.1:8794/api/jobs",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "e7fdcaa1-348d-48c8-88ee-bf8154dbfd34",
+      "name": "Lire la progression",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "url": "={{ \"http://172.18.0.1:8794/api/batch?ids=\" + $(\"Soumettre les épisodes\").first().json.jobs.filter(j => j.id).map(j => j.id).join(\",\") }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "1309be82-dcd9-4d5d-807b-e1ccdcfd69d2",
+      "name": "Traitement terminé",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5cda3dad-ac87-4945-82e7-76c03771ecf4",
+              "leftValue": "={{ $json.terminal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fbc6a06b-425e-4788-b709-c746409e689d",
+      "name": "Attendre 5 secondes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        230
+      ],
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "5fad1bb1-127b-4d76-8c3e-466300567712",
+      "name": "Rapport de production",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1130,
+        0
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({ jobs: $json.jobs, preflight_errors: $(\"Soumettre les épisodes\").first().json.jobs.filter(j => !j.id), publishable: $json.jobs.length > 0 && $json.jobs.every(j => j.state === \"ready\") && $(\"Soumettre les épisodes\").first().json.jobs.every(j => !!j.id), note: \"Aucune publication automatique. review_required et blocked nécessitent une intervention.\" }) }}"
+      }
+    },
+    {
+      "id": "eef2d22c-adad-45cd-af32-2778d9e66fa7",
+      "name": "Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -350
+      ],
+      "parameters": {
+        "content": "## Froutna Studio\nDéclenchement manuel uniquement. Modifier « Choisir série et épisodes ».\nVersions validées et ordre obligatoires dans series.json.\nUn seul worker dédié, pas de publication.\nWhisper et marketing IA exigent une configuration Froutna séparée.\nEn cas de timeout n8n, les jobs restent consultables dans Froutna Studio ; relancer la même sélection ne duplique pas les rendus.",
+        "height": 300,
+        "width": 460
+      }
+    }
+  ],
+  "connections": {
+    "Lancer manuellement": {
+      "main": [
+        [
+          {
+            "node": "Choisir série et épisodes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choisir série et épisodes": {
+      "main": [
+        [
+          {
+            "node": "Soumettre les épisodes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Soumettre les épisodes": {
+      "main": [
+        [
+          {
+            "node": "Lire la progression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire la progression": {
+      "main": [
+        [
+          {
+            "node": "Traitement terminé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Traitement terminé": {
+      "main": [
+        [
+          {
+            "node": "Rapport de production",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attendre 5 secondes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attendre 5 secondes": {
+      "main": [
+        [
+          {
+            "node": "Lire la progression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 3600,
+    "saveManualExecutions": true
+  }
+}

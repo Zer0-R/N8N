@@ -1,0 +1,703 @@
+{
+  "id": "VbSocialBlog0001",
+  "name": "VocaBag — Rédiger, valider et publier les articles de blog",
+  "active": false,
+  "nodes": [
+    {
+      "id": "2a0f5c15-a0e4-5851-8960-00834db10fe7",
+      "name": "Chaque soir",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 21 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d30387fb-37b7-57af-b4e6-8dfa3fe89738",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        150,
+        750
+      ],
+      "parameters": {
+        "jsCode": "// CONFIGURATION de ce workflow — modifier ici. Les secrets restent dans les credentials n8n.\nreturn [{ json: {\n  // --- Telegram : seul ce chat peut piloter le bot et reçoit les messages\n  telegram_chat_id: '6980427615',\n\n  // --- Service média local (conversion, rendu HTML→image, hébergement public, blog)\n  media_service: 'http://host.docker.internal:8791',\n\n  // --- Blog : un article par carrousel publié, rédigé chaque soir par Claude Code (abonnement, sans API)\n  //     puis validé sur Telegram. L'heure de la revue est dans le déclencheur « Chaque soir ».\n  blog: {\n    email: 'contact.secbec@gmail.com',   // reçoit le brouillon complet\n    email_expediteur: 'VocaBag Blog <contact.vocabag@gmail.com>',\n    max_par_soir: 5,\n    modele: '',                   // '' = modèle par défaut de Claude Code ; ex. 'sonnet' pour économiser le quota\n    webhook_pret: 'http://localhost:5678/webhook/vb-blog-pret',   // appelé par le rédacteur (hôte)\n  },\n} }];\n"
+      }
+    },
+    {
+      "id": "0cb14177-52c2-58c6-953c-c00a35bba2c2",
+      "name": "Revue du soir ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        300,
+        250
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a923d613-58de-4486-a795-32504cad1156",
+              "leftValue": "={{ $('Chaque soir').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2537509e-0e94-5800-9cb2-36b082293805",
+      "name": "Lancer la rédaction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.media_service }}/blog/rediger",
+        "options": {
+          "timeout": 120000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ webhook: $('Config').first().json.blog.webhook_pret, max: $('Config').first().json.blog.max_par_soir, modele: $('Config').first().json.blog.modele }) }}"
+      }
+    },
+    {
+      "id": "211363d4-24fc-5674-88ef-d6bd4f3b5bc8",
+      "name": "Vérifier lancement",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        3960
+      ],
+      "parameters": {
+        "jsCode": "if ($json.error || $json.ok === false) throw new Error('Rédaction non lancée : '+JSON.stringify($json)); return $input.all();"
+      }
+    },
+    {
+      "id": "3065e1fc-fe01-53ff-a2b3-af3ad33a4f95",
+      "name": "Suivre les articles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        4080
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/blog/suivi",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "c38efb31-ec7f-59e3-aef1-dcc351157a36",
+      "name": "Articles à déployer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4200
+      ],
+      "parameters": {
+        "jsCode": "const e=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nif(!$json.ok) throw new Error('Suivi blog indisponible');\nconst pending=($json.entries||[]).filter(a=>a.state==='staging' &&\n  a.created_at && Date.now()-Date.parse(a.created_at)>2*86400000);\nif(!pending.length) return [];\nreturn [{json:{texte:'📝 <b>Blog VocaBag : articles validés encore sur staging</b>\\n'+\n  pending.slice(0,10).map(a=>'• '+e(a.title||a.id)).join('\\n')+\n  '\\nLa mise en ligne reste à effectuer lors du déploiement du site.'}}];\n"
+      }
+    },
+    {
+      "id": "2d7104f3-7abc-5b14-819f-451e70a8d859",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        500
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vb-blog-pret",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "ff44f0b9-627f-5337-a2da-9f4d3f00ac04",
+      "name": "Brouillon",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const b = $('Webhook').first().json.body || {};\nif (!/^c\\d{8}-[0-9a-f]{6}$/.test(b.id || '')) return [];\nreturn [{ json: b }];\n"
+      }
+    },
+    {
+      "id": "8afe479b-6b2f-57ee-8f05-577db6ef6139",
+      "name": "Rédigé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "4852c22e-8f70-439a-bd8f-f528c0e925f8",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b3febbc-df15-5b2a-b900-9f6360932409",
+      "name": "E-mail brouillon",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "onError": "continueRegularOutput",
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.blog.email_expediteur }}",
+        "toEmail": "={{ $('Config').first().json.blog.email }}",
+        "subject": "={{ $json.email_sujet }}",
+        "emailFormat": "html",
+        "html": "={{ $json.email_html }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "0e375e5b-a709-51c9-a670-d4151673e3ea",
+      "name": "Rattraper les articles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/image-stock/blog-sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "7b3b0f66-2ba8-5e34-b375-cf2eb832b40f",
+      "name": "Contrôler rattrapage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "if (!$json.ok) throw new Error('File blog incomplète : '+JSON.stringify($json));return $input.all();"
+      }
+    },
+    {
+      "id": "a4884372-af66-5912-bf1e-4c6ca17e072a",
+      "name": "Lien de validation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/blog/review-link",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$('Brouillon').first().json.id}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "7fbf81ae-cd22-59b4-9d23-d3bae2a5283e",
+      "name": "Composer e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const b=$('Brouillon').first().json;const url=$json.review_url;if(!url)throw new Error('Lien de validation absent');const e=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');return [{json:{email_sujet:'Blog VocaBag — '+(b.titre||b.id),email_html:'<h2>'+e(b.titre||b.id)+'</h2><p>Le brouillon est prêt à relire.</p><p><a href=\"'+e(url)+'\">Relire et valider l’article</a></p><p>Tu peux le valider pour staging, demander une réécriture ou le rejeter. La mise en ligne suit le déploiement habituel du site. Ce lien privé expire après 30 jours.</p>'}}];"
+      }
+    },
+    {
+      "id": "524cf3b2-2b3e-53a4-b051-8c4804f20e0b",
+      "name": "Message échec",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{email_sujet:'Blog VocaBag — rédaction en échec',email_html:'<p>La rédaction a échoué. Consulte le journal du service avant de relancer.</p>'}}];"
+      }
+    },
+    {
+      "id": "54171fe8-7af9-4174-811c-87d758aea6e3",
+      "name": "E-mail suivi",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "onError": "continueRegularOutput",
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.blog.email_expediteur }}",
+        "toEmail": "={{ $('Config').first().json.blog.email }}",
+        "subject": "Blog VocaBag — articles en attente de déploiement",
+        "emailFormat": "html",
+        "html": "={{ $json.texte }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "da258c55-2d71-5e0d-864d-4b3c1c6a2a63",
+      "name": "Lire article",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "vb-blog-validation",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "ece2da25-b814-5696-8795-f2423a1a75bf",
+      "name": "Lire article · Service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/blog/review",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.query || {}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "3b48c618-1d99-5d8b-91c2-49dc60aa3025",
+      "name": "Lire article · Réponse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "431b4436-821d-5d15-94ec-05bd52d9f1b0",
+      "name": "Décider article",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vb-blog-validation",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c337b4c7-689b-5f7d-8147-25b1056983ec",
+      "name": "Décider article · Service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/blog/review-action",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || {}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "f73e0fb8-720c-5e01-8e6a-a7a0901fdcd8",
+      "name": "Décider article · Réponse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        600,
+        400
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Referrer-Policy",
+                "value": "no-referrer"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chaque soir": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Revue du soir ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revue du soir ?": {
+      "main": [
+        [
+          {
+            "node": "Rattraper les articles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rattraper les articles": {
+      "main": [
+        [
+          {
+            "node": "Contrôler rattrapage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contrôler rattrapage": {
+      "main": [
+        [
+          {
+            "node": "Lancer la rédaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer la rédaction": {
+      "main": [
+        [
+          {
+            "node": "Vérifier lancement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vérifier lancement": {
+      "main": [
+        [
+          {
+            "node": "Suivre les articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suivre les articles": {
+      "main": [
+        [
+          {
+            "node": "Articles à déployer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Articles à déployer": {
+      "main": [
+        [
+          {
+            "node": "E-mail suivi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Brouillon": {
+      "main": [
+        [
+          {
+            "node": "Rédigé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rédigé ?": {
+      "main": [
+        [
+          {
+            "node": "Lien de validation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Message échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lien de validation": {
+      "main": [
+        [
+          {
+            "node": "Composer e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Composer e-mail": {
+      "main": [
+        [
+          {
+            "node": "E-mail brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message échec": {
+      "main": [
+        [
+          {
+            "node": "E-mail brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire article": {
+      "main": [
+        [
+          {
+            "node": "Lire article · Service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire article · Service": {
+      "main": [
+        [
+          {
+            "node": "Lire article · Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Décider article": {
+      "main": [
+        [
+          {
+            "node": "Décider article · Service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Décider article · Service": {
+      "main": [
+        [
+          {
+            "node": "Décider article · Réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "VbErreursAlerte1"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "id": "fzBtP9fCT0fNRQXK",
+  "name": "TikTok — Connecter le compte (OAuth)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "f1f7c595-6e87-425d-a6d8-4a8e69e83dab",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -208,
+        -16
+      ],
+      "parameters": {
+        "path": "tiktok-callback",
+        "options": {}
+      }
+    },
+    {
+      "id": "cbc5fda4-2d41-4eb1-b7fa-343184f6381e",
+      "name": "echanger tokken",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -80,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/oauth/token/",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "client_key",
+              "value": "sbawykrdzvglt5q9ue"
+            },
+            {
+              "name": "client_secret",
+              "value": "CONFIGURE_PRIVATELY"
+            },
+            {
+              "name": "code",
+              "value": "={{ $json.query.code }}"
+            },
+            {
+              "name": "grant_type",
+              "value": "authorization_code"
+            },
+            {
+              "name": "redirect_uri",
+              "value": "https://n8n.rapidvideomaker.com/webhook/tiktok-callback"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6c95487d-ce02-4a8f-92dc-1403541555ac",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        416,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Terms of Service\n\nThis application is a personal automation tool that generates and publishes short videos featuring Quranic verse recitations. By using this app, you agree that it operates solely for personal, non-commercial use on the developer's own TikTok account. No user data beyond basic TikTok authentication is collected or shared.",
+        "options": {}
+      }
+    },
+    {
+      "id": "c09556ae-0d45-478d-9936-3ac18d7880db",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        224,
+        -96
+      ],
+      "parameters": {
+        "path": "term",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "echanger tokken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  }
+}

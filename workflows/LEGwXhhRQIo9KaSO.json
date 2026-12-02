@@ -1,0 +1,51 @@
+{
+  "id": "LEGwXhhRQIo9KaSO",
+  "name": "Coran — test token Instagram (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "2dca2e4d-d310-4fca-90d3-ba05e712f5a4",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "615a4b9c-b71f-4983-9cb7-bdcb296dd069",
+      "name": "verifier token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [];"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "verifier token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}

@@ -1,0 +1,993 @@
+{
+  "id": "VbNewsletterHeb1",
+  "name": "VocaBag — Envoyer la newsletter hebdomadaire",
+  "active": false,
+  "nodes": [
+    {
+      "id": "6a40a4cd-f37b-5c4b-aeb0-a266661da770",
+      "name": "Chaque dimanche",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 0"
+            },
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b627c845-dd41-5af3-9726-2ff42553dc44",
+      "name": "Test",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vb-newsletter-test",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "da1f8544-21d7-5ee9-8225-307befb11875",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// CONFIGURATION de ce workflow — modifier ici. Les secrets restent dans les credentials n8n.\nreturn [{ json: {\n  // --- Telegram : seul ce chat peut piloter le bot et reçoit les messages\n  telegram_chat_id: '6980427615',\n\n  // --- Service média local (conversion, rendu HTML→image, hébergement public, blog)\n  media_service: 'http://host.docker.internal:8791',\n\n  // --- Newsletter hebdo (abonnés : table newsletter_subscribers de vocabag.com). Jour et heure : déclencheur\n  //     « Chaque dimanche ». Rien n'est envoyé s'il n'y a ni nouvel article ni vidéo sur la période.\n  newsletter: {\n    expediteur: 'VocaBag <contact.vocabag@gmail.com>',\n    email_test: 'contact.secbec@gmail.com',   // seul destinataire du déclencheur « Test »\n    jours: 7,                   // période couverte (articles et vidéos)\n    max_videos: 7,\n    site: 'https://vocabag.com',\n    desinscription: 'https://vocabag.com/unsubscribe.php?token=',\n  },\n} }];\n"
+      }
+    },
+    {
+      "id": "19f63cd9-61dd-559c-abcb-41e2747538ae",
+      "name": "Préparer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Une seule newsletter par semaine ISO en production (un 2e déclenchement la même semaine ne fait rien).\nconst cfg = $('Config').first().json;\nconst test = $('Test').isExecuted;\nconst d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));\nconst t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));\nt.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));\nconst sem = Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);\nconst dimanche = $now.setZone('Europe/Paris').minus({days:$now.setZone('Europe/Paris').weekday % 7});\nconst semaine = dimanche.weekYear + '-S' + String(dimanche.weekNumber).padStart(2,'0');\n\nreturn [{ json: { test, semaine, jours: cfg.newsletter.jours, max_videos: cfg.newsletter.max_videos } }];\n"
+      }
+    },
+    {
+      "id": "8ad1fc35-ac94-5512-b9ea-464388d6a647",
+      "name": "Articles récents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.media_service }}/blog/recents",
+        "options": {
+          "timeout": 120000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jours: $json.jours }) }}"
+      }
+    },
+    {
+      "id": "f20d78cb-e471-5e2d-8503-3db10a7c8208",
+      "name": "Vidéos de la semaine",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "=SELECT id, genre, language_id_a, language_id_b, word_ids, youtube_video_id FROM vocabag_videos WHERE posted_on_youtube = 1 AND youtube_video_id IS NOT NULL AND posted_youtube_at >= NOW() - INTERVAL {{ Number($('Préparer').first().json.jours) }} DAY ORDER BY posted_youtube_at DESC LIMIT {{ Number($('Préparer').first().json.max_videos) }}"
+      }
+    },
+    {
+      "id": "ef598282-d60e-5006-8bd4-aff1f453dfa2",
+      "name": "Requête mots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const ids = [...new Set($('Vidéos de la semaine').all().flatMap(i => {\n  try { return JSON.parse(i.json.word_ids || '[]'); } catch { return []; }\n}).map(Number).filter(n => Number.isInteger(n) && n > 0))];\nconst sql = ids.length\n  ? `SELECT v.id, v.word, v.transliteration, t.translation, en.translation AS translation_en FROM vocabulary v\n     LEFT JOIN vocabulary_translations t ON t.vocabulary_id = v.id AND t.target_locale = 'fr'\n     LEFT JOIN vocabulary_translations en ON en.vocabulary_id = v.id AND en.target_locale = 'en'\n     WHERE v.id IN (${ids.join(',')})`\n  : 'SELECT NULL AS id FROM DUAL WHERE 1 = 0';\nreturn [{ json: { sql } }];\n"
+      }
+    },
+    {
+      "id": "d3cb31a9-d308-5760-92c0-6f84aa221f20",
+      "name": "Mots",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "a7978426-a065-5849-aeae-a1319a3e192e",
+      "name": "Composer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst cfg = $('Config').first().json.newsletter;\nconst p = $('Préparer').first().json;\nconst utm = `utm_source=newsletter&utm_medium=email&utm_campaign=hebdo-${p.semaine}`;\nconst lien = (url) => url + (url.includes('?') ? '&' : '?') + utm;\nconst articles = ($('Articles récents').first().json.articles || []);\nconst articlesEn = ($('Articles récents').first().json.articles_en || []);\nconst mots = Object.fromEntries($('Mots').all().map(i => i.json).filter(m => m.id).map(m => [Number(m.id), m]));\nconst L = { 1: ['darija', '🇲🇦'], 2: ['arabe littéraire', '🇸🇦'], 3: ['anglais', '🇬🇧'], 4: ['allemand', '🇩🇪'],\n  5: ['espagnol', '🇪🇸'], 6: ['portugais', '🇧🇷'], 7: ['italien', '🇮🇹'], 8: ['néerlandais', '🇳🇱'], 9: ['russe', '🇷🇺'],\n  10: ['turc', '🇹🇷'], 11: ['chinois', '🇨🇳'], 12: ['coréen', '🇰🇷'] };\nconst videos = $('Vidéos de la semaine').all().map(i => i.json).filter(v => v.youtube_video_id).map(v => {\n  const a = L[v.language_id_a] || ['?', ''], b = L[v.language_id_b];\n  const titre = v.genre === 'duel' && b ? `${a[0]} vs ${b[0]} ${a[1]}${b[1]}`\n              : v.genre === 'phrase' ? `Mots et phrases en ${a[0]} ${a[1]}` : `3 mots en ${a[0]} ${a[1]}`;\n  let ids = []; try { ids = JSON.parse(v.word_ids || '[]'); } catch {}\n  return { titre: titre.charAt(0).toUpperCase() + titre.slice(1), url: `https://www.youtube.com/shorts/${v.youtube_video_id}`,\n           mots: ids.map(id => mots[Number(id)]).filter(Boolean) };\n});\nif (!articles.length && !articlesEn.length && !videos.length) return [{ json: { vide: true } }];\n\nconst h2 = t => `<h2 style=\"font-size:18px;color:#1a1a2e;margin:32px 0 12px\">${t}</h2>`;\nconst blocArticles = articles.map(a => `\n  <a href=\"${e(lien(cfg.site + '/blog/' + a.slug))}\" style=\"display:block;text-decoration:none;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin:0 0 10px\">\n    ${a.category ? `<div style=\"font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#0d9488\">${e(a.category)}</div>` : ''}\n    <div style=\"font-size:16px;font-weight:700;color:#1a1a2e;margin:2px 0 4px\">${e(a.title)}</div>\n    <div style=\"font-size:14px;color:#555;line-height:1.5\">${e(a.description)}</div>\n  </a>`).join('');\nconst blocVideos = videos.map(v => `\n  <div style=\"border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin:0 0 10px\">\n    <div style=\"font-size:16px;font-weight:700;color:#1a1a2e;margin:0 0 6px\">${e(v.titre)}</div>\n    ${v.mots.map(m => `<div style=\"font-size:14px;color:#333;line-height:1.6\"><b>${e(m.word)}</b>${m.transliteration ? ` <span style=\"color:#888\">(${e(m.transliteration)})</span>` : ''}${m.translation ? ` — ${e(m.translation)}` : ''}</div>`).join('')}\n    <a href=\"${e(v.url)}\" style=\"display:inline-block;margin-top:8px;font-size:14px;color:#0d9488;font-weight:600\">▶ Regarder la vidéo</a>\n  </div>`).join('');\nconst intro = [articles.length ? `${articles.length} nouvel${articles.length > 1 ? 's' : ''} article${articles.length > 1 ? 's' : ''}` : '',\n               videos.length ? `${videos.length} vidéo${videos.length > 1 ? 's' : ''} de vocabulaire` : ''].filter(Boolean).join(' et ');\nconst html = `<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"UTF-8\"></head>\n<body style=\"font-family:system-ui,-apple-system,sans-serif;background:#f4f6f8;margin:0;padding:20px\">\n<div style=\"max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:32px;box-shadow:0 2px 20px rgba(0,0,0,.07)\">\n  <div style=\"font-size:32px\">🎒</div>\n  <h1 style=\"color:#1a1a2e;font-size:22px;margin:8px 0 8px\">Votre semaine de vocabulaire</h1>\n  <p style=\"color:#555;line-height:1.6;margin:0\">Au programme cette semaine : ${e(intro)}.</p>\n  ${articles.length ? h2('📚 Nouveau sur le blog') + blocArticles : ''}\n  ${videos.length ? h2('🎬 Les vidéos de la semaine') + blocVideos : ''}\n  <div style=\"text-align:center;margin:32px 0 8px\">\n    <a href=\"${e(lien(cfg.site + '/'))}\" style=\"display:inline-block;background:#2dd4bf;color:#fff;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:600;font-size:15px\">Réviser ces mots sur VocaBag →</a>\n  </div>\n  <p style=\"margin-top:24px;font-size:12px;color:#999;line-height:1.5\">\n    Vous recevez cet e-mail suite à votre inscription à la newsletter sur vocabag.com.<br>\n    <a href=\"%%DESINSCRIPTION%%\" style=\"color:#999\">Se désinscrire</a> · <a href=\"${e(cfg.site)}/confidentialite\" style=\"color:#999\">Confidentialité</a>\n  </p>\n</div></body></html>`;\nconst sujet = articles.length ? `🎒 ${articles[0].title}` : `🎒 Vos ${videos.length} vidéos de vocabulaire de la semaine`;\n\nconst namesEn = {1:'Moroccan Darija',2:'Modern Standard Arabic',3:'English',4:'German',5:'Spanish',6:'Portuguese',7:'Italian',8:'Dutch',9:'Russian',10:'Turkish',11:'Chinese',12:'Korean'};\nconst videosEn = $('Vidéos de la semaine').all().map(i=>i.json).filter(v=>v.youtube_video_id).map(v=>{\n  const name=namesEn[v.language_id_a]||'Vocabulary';\n  let ids=[];try{ids=JSON.parse(v.word_ids||'[]');}catch{}\n  return {title:v.genre==='duel'&&namesEn[v.language_id_b]?`${name} vs ${namesEn[v.language_id_b]}`:v.genre==='phrase'?`Words and phrases in ${name}`:`3 words in ${name}`,\n    url:`https://www.youtube.com/shorts/${v.youtube_video_id}`,words:ids.map(id=>mots[Number(id)]).filter(Boolean)};\n});\nconst blocksEn = articlesEn.map(a=>`<article style=\"margin-bottom:16px\"><h2><a href=\"${e(lien(cfg.site+'/en/blog/'+a.slug))}\">${e(a.title)}</a></h2><p>${e(a.description)}</p></article>`).join('') + videosEn.map(v=>`<article style=\"margin-bottom:16px\"><h2>${e(v.title)}</h2>${v.words.map(m=>`<p><b>${e(m.word)}</b>${m.transliteration?` (${e(m.transliteration)})`:''}${m.translation_en?` — ${e(m.translation_en)}`:''}</p>`).join('')}<a href=\"${e(v.url)}\">Watch the video</a></article>`).join('');\nconst en = {vide:!articlesEn.length&&!videosEn.length,\n  sujet:articlesEn.length?`🎒 ${articlesEn[0].title}`:`🎒 Your ${videosEn.length} vocabulary videos this week`,\n  html:`<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"></head><body style=\"font-family:system-ui,sans-serif;background:#f4f6f8;padding:20px\"><main style=\"max-width:560px;margin:auto;background:white;padding:32px;border-radius:16px\"><h1>🎒 Your vocabulary week</h1><p>Keep learning with this week's articles and videos.</p>${blocksEn}<p><a href=\"${e(lien(cfg.site+'/en/'))}\">Keep learning on VocaBag →</a></p><p style=\"font-size:12px;color:#666\">You receive this email because you subscribed to the VocaBag newsletter.<br><a href=\"%%DESINSCRIPTION%%\">Unsubscribe</a> · <a href=\"${e(cfg.site+'/en/privacy.php')}\">Privacy</a></p></main></body></html>`};\nreturn [{ json: { vide: false, fr_vide: !articles.length && !videos.length, sujet, html, en, nb_articles: articles.length, nb_videos: videos.length } }];\n"
+      }
+    },
+    {
+      "id": "12c82e85-4365-556e-982f-bbaa5607fe7a",
+      "name": "Contenu ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "660c5342-a948-42c5-9908-e65254363c31",
+              "leftValue": "={{ $json.vide !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f216c339-df23-5398-8ec6-4e88327b0451",
+      "name": "Mode test ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1477d60e-46ba-4ac4-9564-67b6e2c16bce",
+              "leftValue": "={{ $('Préparer').first().json.test }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bc99595b-28a7-5a20-a07c-8596d6643669",
+      "name": "Destinataire test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { email: $('Config').first().json.newsletter.email_test, unsubscribe_token: 'test' } }];\n"
+      }
+    },
+    {
+      "id": "f722a82e-07a5-56fd-a15a-81947813943a",
+      "name": "Abonnés",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "SELECT email, unsubscribe_token, locale FROM newsletter_subscribers WHERE unsubscribed_at IS NULL ORDER BY id"
+      }
+    },
+    {
+      "id": "78fc4fba-2f69-505c-b534-c6129c013204",
+      "name": "Personnaliser",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "const c = $('Composer · Restaurer').first().json;\nconst cfg = $('Config').first().json.newsletter;\nconst test = $('Préparer').first().json.test;\nconst out = $input.all().map(i => i.json).filter(a => a.email && a.unsubscribe_token).flatMap(a => {\n  const locale=a.locale==='en'?'en':'fr';\n  const content=locale==='en'?c.en:c;\n  if(!content||content.vide||(locale==='fr'&&c.fr_vide))return [];\n  let unsubscribe=cfg.desinscription+encodeURIComponent(a.unsubscribe_token);\n  if(locale==='en'){const u=new URL(unsubscribe);u.pathname='/en'+u.pathname.replace(/^\\/en(?=\\/)/,'');unsubscribe=u.toString();}\n  return [{json:{email:a.email,locale,sujet:(test?'[TEST] ':'')+content.sujet,html:content.html.replace('%%DESINSCRIPTION%%',unsubscribe)}}];\n});\nreturn out.length ? out : [{ json: { email: '' } }];\n"
+      }
+    },
+    {
+      "id": "ccbb214b-de5a-541f-a419-31f89904d42c",
+      "name": "À envoyer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f1fb85c2-62cd-45d0-a779-999cec9ee06f",
+              "leftValue": "={{ !!$json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f623d10a-0336-50de-b001-8f12ca29a987",
+      "name": "Envoyer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "onError": "continueRegularOutput",
+      "position": [
+        2860,
+        -200
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.newsletter.expediteur }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "={{ $json.sujet }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "ad08e47b-ce3b-5edc-8b48-de982fef62b9",
+      "name": "Bilan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst p = $('Préparer').first().json;\nconst c = $('Composer · Restaurer').first().json;\nconst results=$input.all().map(i=>i.json).filter(r=>r.accepted || r.error);\nconst accepted = results.filter(r => Array.isArray(r.accepted) && r.accepted.length > 0).length;\nconst uncertain = results.filter(r => r.automation_status === 'manual' || r.automation_status === 'pending').length;\nconst failed = results.length - accepted - uncertain;\nconst status = failed || uncertain ? 'partiel' : 'envoye';\nreturn [{ json: {\n  status, accepted, failed, uncertain,\n  texte: '📧 Newsletter ' + (p.test ? '[TEST] ' : '') + e(p.semaine) + ' : ' +\n    accepted + ' confirmé(s), ' + failed + ' échec(s), ' + uncertain + ' à vérifier.' +\n    '\\n' + c.nb_articles + ' article(s), ' + c.nb_videos + ' vidéo(s).' +\n    (failed ? '\\nLes échecs confirmés seront repris au prochain passage.' : '') +\n    (uncertain ? '\\nLes résultats incertains restent bloqués pour éviter les doubles envois.' : '')\n} }];\n"
+      }
+    },
+    {
+      "id": "cf911948-5f35-5cc1-8ac3-1a920d29c417",
+      "name": "Bilan Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3300,
+        -100
+      ],
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.telegram_chat_id }}",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "1c793841-1bf4-56ed-9649-2fba89865bf7",
+      "name": "Rien à envoyer",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.telegram_chat_id }}",
+        "text": "=📧 Newsletter {{ $('Préparer').first().json.semaine }} : ni article ni vidéo sur la période, pas d'envoi.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "48466359-e295-5c4b-89be-c1b7a84ad8cd",
+      "name": "Composer · Données durables",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        3480
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{items:$input.all().map(i=>i.json)}}];"
+      }
+    },
+    {
+      "id": "7f3be004-62db-5e5a-a64f-13417fe8d050",
+      "name": "Composer · Mémoriser",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        3600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/freeze",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"newsletter-content\",key:$('Préparer').first().json.test ? 'test/'+$execution.id : $('Préparer').first().json.semaine,value:$json.items}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "27c18b8a-0c6e-5617-84a9-2dd798ffc0e3",
+      "name": "Composer · Restaurer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        3720
+      ],
+      "parameters": {
+        "jsCode": "return $json.value.map(json=>({json,pairedItem:{item:0}}));"
+      }
+    },
+    {
+      "id": "595f4f46-2975-54c1-901b-34662d7d1243",
+      "name": "Envoyer · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        3840
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bc3bcd08-10a1-5c15-8137-a42484874175",
+      "name": "Envoyer · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        3960
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"newsletter\",key:String(($('Préparer').first().json.test ? 'test/'+$execution.id : $('Préparer').first().json.semaine)+'/'+$('Envoyer · Entrée fiable').item.json.email.trim().toLowerCase()),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "7e7eaef3-c36a-5423-9c21-5bf3550885a8",
+      "name": "Envoyer · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "598c3c58-b76e-5e34-9fe8-7cca6b1d0856",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf6b396b-4531-5313-99fb-627327c958cd",
+      "name": "Envoyer · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4200
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('Envoyer · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "b5bb3e85-19b3-554f-9a3b-cb84f564b644",
+      "name": "Envoyer · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4320
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "4ba90e15-0a46-5a42-9797-4d29da525bc8",
+      "name": "Envoyer · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4440
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = Array.isArray(r.accepted) && r.accepted.length > 0;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((true && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "b2c3657d-aaca-521d-91eb-6f2856e47473",
+      "name": "Envoyer · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        4560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"newsletter\",key:String(($('Préparer').first().json.test ? 'test/'+$execution.id : $('Préparer').first().json.semaine)+'/'+$('Envoyer · Entrée fiable').item.json.email.trim().toLowerCase()),token:$('Envoyer · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "ef18c58a-1f27-5bbe-8557-d62f40b8e2cd",
+      "name": "Envoyer · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4680
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "6233ce93-688b-5daa-8406-d2747f0e6bcf",
+      "name": "Envoyer · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        4800
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "66d66a5b-dfc9-5593-b0d4-df1bd913461e",
+      "name": "Un destinataire à la fois",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        500,
+        4920
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "29febb62-effd-5929-bbe7-f2fff2f8e735",
+      "name": "Fiabilité · version 2026-10-10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        5040
+      ],
+      "parameters": {
+        "content": "Registre durable, reprises bornées et résultats par plateforme. Voir docs/n8n-fiabilite.md.",
+        "height": 140,
+        "width": 420
+      }
+    }
+  ],
+  "connections": {
+    "Chaque dimanche": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Préparer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer": {
+      "main": [
+        [
+          {
+            "node": "Articles récents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Articles récents": {
+      "main": [
+        [
+          {
+            "node": "Vidéos de la semaine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vidéos de la semaine": {
+      "main": [
+        [
+          {
+            "node": "Requête mots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requête mots": {
+      "main": [
+        [
+          {
+            "node": "Mots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mots": {
+      "main": [
+        [
+          {
+            "node": "Composer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contenu ?": {
+      "main": [
+        [
+          {
+            "node": "Mode test ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rien à envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode test ?": {
+      "main": [
+        [
+          {
+            "node": "Destinataire test",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Abonnés",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Destinataire test": {
+      "main": [
+        [
+          {
+            "node": "Personnaliser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abonnés": {
+      "main": [
+        [
+          {
+            "node": "Personnaliser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personnaliser": {
+      "main": [
+        [
+          {
+            "node": "Un destinataire à la fois",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "À envoyer ?": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Un destinataire à la fois",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bilan": {
+      "main": [
+        [
+          {
+            "node": "Bilan Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Composer": {
+      "main": [
+        [
+          {
+            "node": "Composer · Données durables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Composer · Données durables": {
+      "main": [
+        [
+          {
+            "node": "Composer · Mémoriser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Composer · Mémoriser": {
+      "main": [
+        [
+          {
+            "node": "Composer · Restaurer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Composer · Restaurer": {
+      "main": [
+        [
+          {
+            "node": "Contenu ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Réserver": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envoyer · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Données": {
+      "main": [
+        [
+          {
+            "node": "Envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "Envoyer · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer · Sortie": {
+      "main": [
+        [
+          {
+            "node": "Un destinataire à la fois",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Un destinataire à la fois": {
+      "main": [
+        [
+          {
+            "node": "Bilan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "À envoyer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "VbErreursAlerte1"
+  }
+}

@@ -1,0 +1,617 @@
+{
+  "id": "O6UlpGCRqII08Ivn",
+  "name": "Coran — test Reel Facebook en brouillon (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "09d4d231-d850-4fb6-b85f-c1787fa9a55c",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5b57626a-cad4-4674-bc17-2eda0afd5dd9",
+      "name": "media test",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "url": "https://graph.facebook.com/v23.0/17960459682080464",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "media_url,caption"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "a4ce174b-9647-4f03-9e92-8f4ca36c75b7",
+      "name": "preparer legende instagram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4', caption: '[TEST brouillon, ne pas publier]', titre: 'test', versets: '16:114-115', nomSourate: 'Surah An-Nahl', surah: 16, duree: 10, hashtags: '' } }];"
+      }
+    },
+    {
+      "id": "3f443454-9235-4aec-8643-4ba36371a249",
+      "name": "journal instagram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { plateforme: 'instagram', statut: 'publie' } }];"
+      }
+    },
+    {
+      "id": "3a2625e4-59f0-4daa-8f06-06b11c09f2a0",
+      "name": "journal echec instagram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        224
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {} }];"
+      }
+    },
+    {
+      "id": "89125eed-9978-4c23-81a3-9ea8c9ff2c00",
+      "name": "preparer facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Reel Facebook, juste apres Instagram : meme video verticale et meme legende, publie UNIQUEMENT sur la page\n// Versescape0 (1309087245631151). Les pages VocaBag et Muz Rappel, joignables avec le meme compte, ne sont jamais utilisees.\nconst j = $input.first().json || {};\nif (/ancien/.test(String(j.etape || ''))) return []; // echec du Reel \"ancien\" (v2) : le Reel Facebook part avec le nouveau\nlet L = null;\ntry { L = $('preparer legende instagram').first().json; } catch (e) {}\nif (!L || !L.videoUrl) throw new Error('Video verticale pas prete, rien n\\'est publie sur Facebook' + (j.erreur ? ' (' + String(j.erreur).slice(0, 300) + ')' : ''));\nconst description = String(L.caption || '').replace('Follow @versescape00 for more recitations', 'Follow Versescape for more recitations');\nreturn [{ json: { videoUrl: L.videoUrl, description, titre: L.titre, versets: L.versets, nomSourate: L.nomSourate, surah: L.surah, duree: L.duree, hashtags: L.hashtags, accroche: L.accroche, theme: L.theme } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "519e7700-26f7-4efe-b054-f4788e57df64",
+      "name": "page facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1124,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "timeout": 20000
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,access_token"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "https://graph.facebook.com/v23.0/1309087245631151"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "624eaf89-d313-4e40-aeb7-06b3bc611730",
+      "name": "demarrer reel facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1348,
+        0
+      ],
+      "parameters": {
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "start"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page facebook').first().json.access_token }}"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "method": "POST",
+        "options": {
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "url": "https://graph.facebook.com/v23.0/1309087245631151/video_reels"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fcdd341d-69d9-49a3-883c-9cadcd014aba",
+      "name": "envoyer video facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1572,
+        0
+      ],
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=OAuth {{ $('page facebook').first().json.access_token }}"
+            },
+            {
+              "name": "file_url",
+              "value": "={{ $('preparer facebook').first().json.videoUrl }}"
+            }
+          ]
+        },
+        "method": "POST",
+        "options": {
+          "timeout": 120000
+        },
+        "sendHeaders": true,
+        "url": "=https://rupload.facebook.com/video-upload/v23.0/{{ $('demarrer reel facebook').first().json.video_id }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "66970e28-90ee-4dc4-a6cb-ac8e99772955",
+      "name": "publier reel facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1796,
+        0
+      ],
+      "parameters": {
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "finish"
+            },
+            {
+              "name": "video_id",
+              "value": "={{ $('demarrer reel facebook').first().json.video_id }}"
+            },
+            {
+              "name": "video_state",
+              "value": "DRAFT"
+            },
+            {
+              "name": "description",
+              "value": "={{ $('preparer facebook').first().json.description }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page facebook').first().json.access_token }}"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "method": "POST",
+        "options": {
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "url": "https://graph.facebook.com/v23.0/1309087245631151/video_reels"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ba8c3e0e-c813-4bda-9de6-560c5caa84f7",
+      "name": "controle envoi facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Verifie les 3 appels a Facebook (page, ouverture de l'envoi, video recue, publication). En cas d'echec : rien n'est publie,\n// la raison part dans coran_publications et sur Telegram (sortie d'erreur), sans bloquer le reste du workflow.\nconst msg = x => !x ? '' : (typeof x === 'string' ? x : (x.message || x.description || JSON.stringify(x))).slice(0, 500);\nconst page = $('page facebook').first().json || {};\nconst dem = $('demarrer reel facebook').first().json || {};\nconst env = $('envoyer video facebook').first().json || {};\nconst pub = $input.first().json || {};\nif (String(page.id) !== '1309087245631151' || !page.access_token) throw new Error('Page Facebook Versescape0 inaccessible : ' + (msg(page.error) || 'pas de jeton de page'));\nif (!dem.video_id) throw new Error('Facebook n\\'a pas ouvert l\\'envoi : ' + (msg(dem.error) || msg(dem)));\nif (!env.success) throw new Error('Facebook n\\'a pas recu la video : ' + (msg(env.error) || msg(env.debug_info) || msg(env)));\nif (!pub.success) throw new Error('Facebook a refuse la publication : ' + (msg(pub.error) || msg(pub)));\nreturn [{ json: { video_id: String(dem.video_id), post_id: pub.post_id ? String(pub.post_id) : '' } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7a30a278-8451-4899-85de-c6b72f8ec1fb",
+      "name": "attendre reel facebook",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2244,
+        0
+      ],
+      "parameters": {
+        "amount": 30
+      }
+    },
+    {
+      "id": "402389d1-d676-437a-b47f-dd20298de567",
+      "name": "statut reel facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2468,
+        0
+      ],
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status,permalink_url"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page facebook').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "=https://graph.facebook.com/v23.0/{{ $('controle envoi facebook').first().json.video_id }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4ac57f50-2157-4385-8396-424466c22723",
+      "name": "reel facebook pret ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2692,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "fb000001-0001-4b00-8000-000000000201",
+              "leftValue": "={{ String(($json.status || {}).video_status || '') === 'ready' }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "36603f7f-e7bb-4b95-af8b-900e4716c6eb",
+      "name": "controle reel facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2692,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Attente du traitement par Facebook : nouvel essai toutes les 30 s, 10 fois au plus (~5 min).\nconst j = $input.first().json || {};\nconst st = j.status || {};\nconst phases = [st.uploading_phase, st.processing_phase, st.publishing_phase].filter(Boolean);\nconst err = phases.filter(p => p.status === 'error').map(p => (p.errors || []).map(e => e.message).join(' ') || 'erreur')[0];\nif (st.video_status === 'error' || err) throw new Error('Facebook a refuse la video (' + (err || st.video_status) + ')');\nif (j.error) throw new Error('Statut Facebook illisible : ' + String(j.error.message || JSON.stringify(j.error)).slice(0, 300));\nif ($runIndex >= 10) throw new Error('Facebook n\\'a pas fini de traiter la video apres 5 minutes (statut ' + (st.video_status || 'inconnu') + '), verifie la page Versescape0');\nreturn $input.all();\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8dc47ce1-4da9-4c09-a2e4-c6870f4e5098",
+      "name": "journal facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2916,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Fiche de la publication Facebook pour la table coran_publications et l'alerte Telegram.\nconst P = $('preparer facebook').first().json;\nconst c = $('controle envoi facebook').first().json;\nconst s = $input.first().json || {};\nlet lien = String(s.permalink_url || '');\nif (lien.startsWith('/')) lien = 'https://www.facebook.com' + lien;\nif (!lien) lien = 'https://www.facebook.com/reel/' + c.video_id;\nconst format = 'vertical 1080x1920 (video v1 agrandie, avec en-tete)';\nreturn [{ json: {\n  plateforme: 'facebook',\n  workflow: 'v1 (8h)',\n  statut: 'publie',\n  etape: 'publication',\n  erreur: '',\n  date_publication: new Date().toISOString(),\n  media_id: c.video_id,\n  permalink: lien,\n  sourate: Number(P.surah) || null,\n  nom_sourate: P.nomSourate,\n  versets: P.versets,\n  recitateur: 'Mishary Rashid Alafasy',\n  duree_s: Number(P.duree) || null,\n  format,\n  titre: P.titre,\n  accroche: P.accroche,\n  theme: P.theme,\n  hashtags: P.hashtags,\n  legende: P.description,\n  execution: $execution.id + ' (' + $execution.mode + ')',\n} }];\n"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d01a76df-964b-4f19-b7b8-5c281e64e8ed",
+      "name": "journal echec facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2916,
+        250
+      ],
+      "parameters": {
+        "jsCode": "// Le Reel Facebook n'a pas pu etre publie : la raison est notee dans coran_publications et part sur Telegram.\nconst j = $input.first().json || {};\nconst noeud = $prevNode.name || '';\nconst msg = x => !x ? '' : (typeof x === 'string' ? x : (x.message || x.description || JSON.stringify(x))).slice(0, 500);\nconst etape = noeud === 'preparer facebook' ? 'video verticale pas prete' : noeud === 'controle reel facebook' ? 'traitement par Facebook' : 'envoi a Facebook';\nlet surah = null, versets = '', nomSourate = '';\ntry {\n  const g = $('grouper versets').all().map(i => i.json);\n  const a = [].concat(...g.map(x => x.ayahs || []));\n  surah = g[0].surahNumber;\n  versets = surah + ':' + a[0].numberInSurah + (a.length > 1 ? '-' + a[a.length - 1].numberInSurah : '');\n  nomSourate = 'Surah ' + ($('traduction anglaise').first().json.data.englishName || surah);\n} catch (e) {}\nreturn [{ json: {\n  plateforme: 'facebook',\n  workflow: 'v1 (8h)',\n  statut: 'echec',\n  etape: etape + ' (' + noeud + ')',\n  erreur: msg(j.error) || msg(j.message) || 'echec sans message (' + noeud + ')',\n  date_publication: new Date().toISOString(),\n  sourate: surah,\n  nom_sourate: nomSourate,\n  versets,\n  recitateur: 'Mishary Rashid Alafasy',\n  execution: $execution.id + ' (' + $execution.mode + ')',\n} }];\n"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d2cbea96-bf67-455e-9143-41ec41899194",
+      "name": "supprimer brouillon facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3400,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "options": {
+          "timeout": 20000
+        },
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "={{ $('page facebook').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "url": "=https://graph.facebook.com/v23.0/{{ $('demarrer reel facebook').first().json.video_id }}"
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "media test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "media test": {
+      "main": [
+        [
+          {
+            "node": "preparer legende instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparer legende instagram": {
+      "main": [
+        [
+          {
+            "node": "journal instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "journal instagram": {
+      "main": [
+        [
+          {
+            "node": "preparer facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "journal echec instagram": {
+      "main": [
+        [
+          {
+            "node": "preparer facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "preparer facebook": {
+      "main": [
+        [
+          {
+            "node": "page facebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "journal echec facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "page facebook": {
+      "main": [
+        [
+          {
+            "node": "demarrer reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "demarrer reel facebook": {
+      "main": [
+        [
+          {
+            "node": "envoyer video facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "envoyer video facebook": {
+      "main": [
+        [
+          {
+            "node": "publier reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "publier reel facebook": {
+      "main": [
+        [
+          {
+            "node": "controle envoi facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "controle envoi facebook": {
+      "main": [
+        [
+          {
+            "node": "attendre reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "journal echec facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "attendre reel facebook": {
+      "main": [
+        [
+          {
+            "node": "statut reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "statut reel facebook": {
+      "main": [
+        [
+          {
+            "node": "reel facebook pret ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "reel facebook pret ?": {
+      "main": [
+        [
+          {
+            "node": "journal facebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "controle reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "controle reel facebook": {
+      "main": [
+        [
+          {
+            "node": "attendre reel facebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "journal echec facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "journal facebook": {
+      "main": [
+        [
+          {
+            "node": "supprimer brouillon facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "journal echec facebook": {
+      "main": [
+        [
+          {
+            "node": "supprimer brouillon facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}

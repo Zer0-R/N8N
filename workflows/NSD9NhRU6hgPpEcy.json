@@ -1,0 +1,2909 @@
+{
+  "id": "NSD9NhRU6hgPpEcy",
+  "name": "Commun — Republier les Reels en stories",
+  "active": false,
+  "nodes": [
+    {
+      "id": "68acc22d-f212-5009-9167-f0a5dc3fc6bd",
+      "name": "Test manuel",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7fd216ae-5f7a-563f-8d90-346a9115df31",
+      "name": "MZ · Planifié",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                6
+              ],
+              "triggerAtHour": 11
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "31f84aa8-fdee-59c3-a3fe-9821695d9dea",
+      "name": "MZ · Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  cle: 'MZ', label: 'Muz Rappel', ig_user: '17841472522032723', fb_page: '501465773057138', bandeau: 'muz',\n  jours_min: 14, jours_max: 120,     // âge du Reel recyclé\n  ig_essais: 20,                     // statut du conteneur story : 20 x 20 s max\n  chat_id: '6980427615',\n  simulation: false,                 // true : choisit et prépare l'extrait, ne publie rien\n} }];\n"
+      }
+    },
+    {
+      "id": "473250bc-2170-5789-84ff-aa8f14724c5c",
+      "name": "MZ · IG médias",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.facebook.com/v23.0/17841472522032723/media",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,timestamp,caption,like_count,comments_count,media_url,media_product_type,permalink"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bfd1fa52-4bb9-5ab5-b2d1-66026b91f923",
+      "name": "MZ · Choisir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Meilleur Reel de 14 à 120 jours jamais recyclé (likes + 2 × commentaires)\nconst cfg = $('MZ · Config').first().json;\nconst history = $('MZ · Historique durable').first().json.value || {};\nconst memo = {['recycles_' + cfg.cle]: Object.keys(history).filter(id=>history[id].instagram && history[id].facebook)};\nconst deja = new Set(memo['recycles_' + cfg.cle] || []);\nconst now = DateTime.now();\nconst l = ($('MZ · IG médias').first().json.data || []).filter(m => {\n  const age = now.diff(DateTime.fromISO(m.timestamp), 'days').days;\n  return m.media_product_type === 'REELS' && m.media_url && age >= cfg.jours_min && age <= cfg.jours_max && !deja.has(m.id);\n}).map(m => ({ ...m, score: Number(m.like_count || 0) + 2 * Number(m.comments_count || 0) }))\n  .sort((a,b)=>Number(!!history[b.id])-Number(!!history[a.id]) || b.score-a.score);\nif (!l.length) return [];\nconst m = l[0];\nreturn [{ json: { media_id: m.id, media_url: m.media_url, permalink: m.permalink, score: m.score,\n                  likes: m.like_count, coms: m.comments_count, date: m.timestamp,\n                  titre: String(m.caption || '').split('\\n')[0].slice(0, 90) } }];\n"
+      }
+    },
+    {
+      "id": "6f7cb720-5898-59d5-af03-47f8a55cdc1b",
+      "name": "MZ · Extrait",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/recycle",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 600000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.media_url, bandeau: $('MZ · Config').first().json.bandeau }) }}"
+      }
+    },
+    {
+      "id": "d5a60b8b-c9b1-5484-b917-9b80270ede88",
+      "name": "MZ · Publier ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "0f011123-a5df-52a8-b347-a40206790677",
+              "leftValue": "={{ !!$json.url && !$('MZ · Config').first().json.simulation }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a3f6e44c-35d8-5516-9c84-0d996404b895",
+      "name": "MZ · IG conteneur",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841472522032723/media",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "STORIES"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('MZ · Extrait').first().json.url }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4986eb75-a04d-5116-a4b6-60c207ea3b91",
+      "name": "MZ · IG attente",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "a0b4c1b1-07d7-5770-ba49-3c3357387455",
+      "name": "MZ · IG statut",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('MZ · IG conteneur').first().json.id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "86e30465-2ec7-5b41-8b08-a33d908a6c91",
+      "name": "MZ · IG prête ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a9b52840-9357-5750-9b86-1b2b3fab9229",
+              "leftValue": "={{ $json.status_code === 'FINISHED' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "378907cb-0306-50fe-9be6-a4a91902ee1c",
+      "name": "MZ · IG encore ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "8dfb86ea-3814-558b-8f1c-d99d4ddfab86",
+              "leftValue": "={{ $json.status_code === 'IN_PROGRESS' && $runIndex < $('MZ · Config').first().json.ig_essais }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fc08bc75-a0b5-5360-b172-ba48f2a98692",
+      "name": "MZ · IG publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2200,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841472522032723/media_publish",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('MZ · IG conteneur').first().json.id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9210b1ae-8be5-5aee-9bd5-bfecbf796033",
+      "name": "MZ · FB démarrer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        2420,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/501465773057138/video_stories",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "start"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "68d9b7a1-983a-52f6-8025-926e930d3306",
+      "name": "MZ · FB télécharger",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        2640,
+        -100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('MZ · Extrait').first().json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "daa44c44-8fdf-5280-bb8a-3b72ab57c2b3",
+      "name": "MZ · FB taille",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Taille exacte du fichier : requise par rupload.facebook.com (en-tête file_size).\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nreturn [{ json: { file_size: buf.length }, binary: $input.first().binary }];\n"
+      }
+    },
+    {
+      "id": "8ba85240-9a66-5306-a215-ae62c7ae3081",
+      "name": "MZ · FB envoyer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3080,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('MZ · FB démarrer').first().json.upload_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "offset",
+              "value": "0"
+            },
+            {
+              "name": "file_size",
+              "value": "={{ $json.file_size }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      }
+    },
+    {
+      "id": "db5ff064-c2f5-5016-863a-c1fa43ead974",
+      "name": "MZ · FB publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3300,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/501465773057138/video_stories",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "finish"
+            },
+            {
+              "name": "video_id",
+              "value": "={{ $('MZ · FB démarrer').first().json.video_id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "25bd002f-32c9-5774-913a-4994398bef7b",
+      "name": "MZ · Bilan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst A = 'MZ';\nconst cfg = $(`${A} · Config`).first().json;\nconst choix = $(`${A} · Choisir`).first().json;\nconst extrait = $(`${A} · Extrait`).first().json;\nconst lire = n => { try { return $(n).first().json; } catch (x) { return null; } };\nconst ig = lire(`${A} · IG publier`), fb = lire(`${A} · FB publier`), igst = lire(`${A} · IG statut`);\nconst okIG = !!ig?.id, okFB = !!(fb?.success || fb?.post_id);\nconst etat = (ok, r, quoi) => cfg.simulation ? `${quoi} : simulation` :\n  ok ? `✔️ ${quoi} publiée` : `❌ ${quoi} : ${e(JSON.stringify(r?.error || r || 'non publiée').slice(0, 150))}`;\nconst texte = [\n  `♻️ <b>${e(cfg.label)} — Reel recyclé en story</b>${cfg.simulation ? ' (simulation)' : ''}`,\n  `« ${e(choix.titre)} »`,\n  `Publié le ${DateTime.fromISO(choix.date).setZone('Europe/Paris').toFormat('dd/MM/yyyy')} · ${choix.likes} likes · ${choix.coms} com.`,\n  extrait.url ? `Extrait : ${extrait.duree} s (sur ${extrait.duree_source} s)` : `❌ Extrait impossible : ${e(JSON.stringify(extrait).slice(0, 150))}`,\n  etat(okIG, ig || igst, 'Story Instagram'),\n  etat(okFB, fb, 'Story Facebook'),\n].join('\\n');\nreturn [{ json: { texte, chat_id: cfg.chat_id, media_id:choix.media_id, simulation:cfg.simulation,\ninstagram:okIG ? ig.id : '', facebook:okFB ? (fb.post_id || 'confirme') : ''} }];\n"
+      }
+    },
+    {
+      "id": "6e8a7608-3559-5574-9e16-12d05af69713",
+      "name": "MZ · Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3740,
+        0
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "5d14028a-20f6-5daa-87f8-85cfc5f6bf56",
+      "name": "VB · Planifié",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                6
+              ],
+              "triggerAtHour": 17
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b10bbbad-e939-5881-9efb-fd588d281ceb",
+      "name": "VB · Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        600
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: {\n  cle: 'VB', label: 'VocaBag', ig_user: '17841449858344452', fb_page: '1361049150428275', bandeau: '',\n  jours_min: 14, jours_max: 120,     // âge du Reel recyclé\n  ig_essais: 20,                     // statut du conteneur story : 20 x 20 s max\n  chat_id: '6980427615',\n  simulation: false,                 // true : choisit et prépare l'extrait, ne publie rien\n} }];\n"
+      }
+    },
+    {
+      "id": "71f487e0-d493-5a33-b3e7-fbb8c875b132",
+      "name": "VB · IG médias",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        440,
+        600
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,timestamp,caption,like_count,comments_count,media_url,media_product_type,permalink"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3907299f-b57e-5d5b-a2c3-610bcd46d173",
+      "name": "VB · Choisir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        600
+      ],
+      "parameters": {
+        "jsCode": "// Meilleur Reel de 14 à 120 jours jamais recyclé (likes + 2 × commentaires)\nconst cfg = $('VB · Config').first().json;\nconst history = $('VB · Historique durable').first().json.value || {};\nconst memo = {['recycles_' + cfg.cle]: Object.keys(history).filter(id=>history[id].instagram && history[id].facebook)};\nconst deja = new Set(memo['recycles_' + cfg.cle] || []);\nconst now = DateTime.now();\nconst l = ($('VB · IG médias').first().json.data || []).filter(m => {\n  const age = now.diff(DateTime.fromISO(m.timestamp), 'days').days;\n  return m.media_product_type === 'REELS' && m.media_url && age >= cfg.jours_min && age <= cfg.jours_max && !deja.has(m.id);\n}).map(m => ({ ...m, score: Number(m.like_count || 0) + 2 * Number(m.comments_count || 0) }))\n  .sort((a,b)=>Number(!!history[b.id])-Number(!!history[a.id]) || b.score-a.score);\nif (!l.length) return [];\nconst m = l[0];\nreturn [{ json: { media_id: m.id, media_url: m.media_url, permalink: m.permalink, score: m.score,\n                  likes: m.like_count, coms: m.comments_count, date: m.timestamp,\n                  titre: String(m.caption || '').split('\\n')[0].slice(0, 90) } }];\n"
+      }
+    },
+    {
+      "id": "99292960-ddba-5f1c-b88f-c89b8c8ae233",
+      "name": "VB · Extrait",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        880,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/recycle",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 600000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $json.media_url, bandeau: $('VB · Config').first().json.bandeau }) }}"
+      }
+    },
+    {
+      "id": "82e7c8d7-c0eb-58e7-9196-5780c87d4a64",
+      "name": "VB · Publier ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c7de5fd9-d4d0-549d-82e3-ffe9881a28cf",
+              "leftValue": "={{ !!$json.url && !$('VB · Config').first().json.simulation }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bad7a8f3-d1ad-5069-b64d-06557a04352b",
+      "name": "VB · IG conteneur",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1320,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "STORIES"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('VB · Extrait').first().json.url }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "93c5fa24-421d-5e42-8c02-5064a125e8cc",
+      "name": "VB · IG attente",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        500
+      ],
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "ccc38dec-7930-5cb6-b048-4301b61e4480",
+      "name": "VB · IG statut",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        1760,
+        500
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v23.0/{{ $('VB · IG conteneur').first().json.id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "15a15dbe-3e4f-5bb3-938a-8ecee0b9e7f8",
+      "name": "VB · IG prête ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "473dc657-9b59-52e4-8868-bfb214907fc7",
+              "leftValue": "={{ $json.status_code === 'FINISHED' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "991f6d36-11df-5620-9f86-fa615fe38458",
+      "name": "VB · IG encore ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "aa0b82f8-ec4d-5676-bcee-b3090b141781",
+              "leftValue": "={{ $json.status_code === 'IN_PROGRESS' && $runIndex < $('VB · Config').first().json.ig_essais }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2c438939-a748-5ff1-9803-fc36959aeeef",
+      "name": "VB · IG publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2200,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/17841449858344452/media_publish",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('VB · IG conteneur').first().json.id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f5c1c321-9b79-58b5-ae2b-1ee7aee55b32",
+      "name": "VB · FB démarrer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        2420,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/1361049150428275/video_stories",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "start"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "629ec891-27a8-5e07-9cb8-86312f695059",
+      "name": "VB · FB télécharger",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        2640,
+        500
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('VB · Extrait').first().json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "71aa3edb-36b8-5b92-b7c9-5eeae8c5da44",
+      "name": "VB · FB taille",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Taille exacte du fichier : requise par rupload.facebook.com (en-tête file_size).\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nreturn [{ json: { file_size: buf.length }, binary: $input.first().binary }];\n"
+      }
+    },
+    {
+      "id": "94124b5e-1964-578d-ac54-0fa04ad20522",
+      "name": "VB · FB envoyer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3080,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('VB · FB démarrer').first().json.upload_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "offset",
+              "value": "0"
+            },
+            {
+              "name": "file_size",
+              "value": "={{ $json.file_size }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data"
+      }
+    },
+    {
+      "id": "623cd8ca-54db-5301-b4df-58ae5e45c039",
+      "name": "VB · FB publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3300,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v23.0/1361049150428275/video_stories",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "upload_phase",
+              "value": "finish"
+            },
+            {
+              "name": "video_id",
+              "value": "={{ $('VB · FB démarrer').first().json.video_id }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "aae05c23-e2ef-5905-a884-21b28c81f79d",
+      "name": "VB · Bilan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        600
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst A = 'VB';\nconst cfg = $(`${A} · Config`).first().json;\nconst choix = $(`${A} · Choisir`).first().json;\nconst extrait = $(`${A} · Extrait`).first().json;\nconst lire = n => { try { return $(n).first().json; } catch (x) { return null; } };\nconst ig = lire(`${A} · IG publier`), fb = lire(`${A} · FB publier`), igst = lire(`${A} · IG statut`);\nconst okIG = !!ig?.id, okFB = !!(fb?.success || fb?.post_id);\nconst etat = (ok, r, quoi) => cfg.simulation ? `${quoi} : simulation` :\n  ok ? `✔️ ${quoi} publiée` : `❌ ${quoi} : ${e(JSON.stringify(r?.error || r || 'non publiée').slice(0, 150))}`;\nconst texte = [\n  `♻️ <b>${e(cfg.label)} — Reel recyclé en story</b>${cfg.simulation ? ' (simulation)' : ''}`,\n  `« ${e(choix.titre)} »`,\n  `Publié le ${DateTime.fromISO(choix.date).setZone('Europe/Paris').toFormat('dd/MM/yyyy')} · ${choix.likes} likes · ${choix.coms} com.`,\n  extrait.url ? `Extrait : ${extrait.duree} s (sur ${extrait.duree_source} s)` : `❌ Extrait impossible : ${e(JSON.stringify(extrait).slice(0, 150))}`,\n  etat(okIG, ig || igst, 'Story Instagram'),\n  etat(okFB, fb, 'Story Facebook'),\n].join('\\n');\nreturn [{ json: { texte, chat_id: cfg.chat_id, media_id:choix.media_id, simulation:cfg.simulation,\ninstagram:okIG ? ig.id : '', facebook:okFB ? (fb.post_id || 'confirme') : ''} }];\n"
+      }
+    },
+    {
+      "id": "c0cd896b-7077-5560-9740-799ee0d1db5c",
+      "name": "VB · Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3740,
+        600
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "02bc89a0-ce25-57df-aaae-1451f951f564",
+      "name": "VB · Historique durable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        5880
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/read",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:'recycle-history',key:'VB'}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "c60dc6c7-34af-5336-ba1b-cc1a262a5093",
+      "name": "VB · IG publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        6000
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7d1e19e0-13f1-5ff4-9c14-80ff1e1797d5",
+      "name": "VB · IG publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        6120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('VB/ig/'+$('VB · Choisir').first().json.media_id),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "7fa6c997-9ad6-500e-8bbf-b3894409bd8d",
+      "name": "VB · IG publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a7b14757-6cc5-562b-950b-e750354d8e5c",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "feb7ba1c-43fb-5862-a5dd-548965d1e982",
+      "name": "VB · IG publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('VB · IG publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "ace426ae-af57-5fef-af87-d94a28e8aa19",
+      "name": "VB · IG publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6480
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "e9292b6d-a96a-5ded-84c3-8f9343df1b3e",
+      "name": "VB · IG publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6600
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!r.id && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "10d8ccd8-e8e7-5201-a21e-2a9c1a2a64bb",
+      "name": "VB · IG publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        6720
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('VB/ig/'+$('VB · Choisir').first().json.media_id),token:$('VB · IG publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "45ff828b-d80b-5f37-92b6-7fba043bfce2",
+      "name": "VB · IG publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6840
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "c0b8d761-6166-5e84-a91d-6ffe5084ff4d",
+      "name": "VB · IG publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        6960
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d77370a3-aafb-559e-b345-659b86bae3bb",
+      "name": "VB · FB publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        7080
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "846e5c2e-e638-58a7-bd18-34606d01995d",
+      "name": "VB · FB publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        7200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('VB/fb/'+$('VB · Choisir').first().json.media_id),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "d6ca4226-1b8f-53d9-b1d4-12eefdbc2f40",
+      "name": "VB · FB publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "80f7534f-e8a2-5c32-b55a-0ccfe7ab2fc1",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7d6d9b1c-72c8-5136-b44b-5bc8aa235916",
+      "name": "VB · FB publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7440
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('VB · FB publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "ec59006c-a72d-5ed1-ac07-6c1881f3d09b",
+      "name": "VB · FB publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7560
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "c4a1857e-41a8-56c9-a7cd-5601755d1dc1",
+      "name": "VB · FB publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7680
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!(r.success || r.post_id) && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "9dd67806-1ff8-5731-8c7b-23f3652a5a88",
+      "name": "VB · FB publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        7800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('VB/fb/'+$('VB · Choisir').first().json.media_id),token:$('VB · FB publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "0120db83-0683-5f8f-b3f3-7468639661cd",
+      "name": "VB · FB publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7920
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "c35303da-d460-5a59-845e-5205b19add04",
+      "name": "VB · FB publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        8040
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "209951bf-8d4b-5c2f-abbc-336c897d5b31",
+      "name": "VB · Mémoriser publication ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "da7a60d5-d5d7-5d64-a45e-eb561d00ab77",
+              "leftValue": "={{ $json.simulation !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b216e442-4a85-59e5-96a3-5bd5eeab0fe0",
+      "name": "VB · Mémoriser résultats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        8280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/merge",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:'recycle-history',key:'VB',media_id:$json.media_id,instagram:$json.instagram,facebook:$json.facebook}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "d9fd4001-83ea-510b-8c17-4eec0735b5c0",
+      "name": "VB · Résumé final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8400
+      ],
+      "parameters": {
+        "jsCode": "return $('VB · Bilan').all();"
+      }
+    },
+    {
+      "id": "d397ed59-1aa3-5fdd-9c06-dea60af1ba09",
+      "name": "MZ · Historique durable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        8520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/read",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:'recycle-history',key:'MZ'}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "4b68a682-fcad-5d2c-ae11-1e6aa5860570",
+      "name": "MZ · IG publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        8640
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "85ce84b9-0983-53b7-8e27-a2644aca7f96",
+      "name": "MZ · IG publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        8760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('MZ/ig/'+$('MZ · Choisir').first().json.media_id),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "9fafdf04-8611-5218-9230-6b620bf1105c",
+      "name": "MZ · IG publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8880
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c4786623-0b5f-54f3-a356-b5195b6511e7",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4851a971-74b4-5440-8025-b7ac7009859c",
+      "name": "MZ · IG publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        9000
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('MZ · IG publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "0809e2c0-5542-5c71-9a4e-dc0dea39781f",
+      "name": "MZ · IG publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        9120
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "2f887944-42ec-5eee-9df4-d15beb908bcc",
+      "name": "MZ · IG publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        9240
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!r.id && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "af074a1d-3a2d-5fb5-bb95-517d5cb60d93",
+      "name": "MZ · IG publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        9360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('MZ/ig/'+$('MZ · Choisir').first().json.media_id),token:$('MZ · IG publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "2e85bfb9-8ce3-5af6-a78f-7d53ae753f76",
+      "name": "MZ · IG publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        9480
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "2144cb17-e617-5b52-a21c-aedcd2666745",
+      "name": "MZ · IG publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        9600
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2407d4c6-8be0-50d3-b685-0d80977ea97d",
+      "name": "MZ · FB publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        9720
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "57333b25-df6c-5295-96a5-36c8dd76f71c",
+      "name": "MZ · FB publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        9840
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('MZ/fb/'+$('MZ · Choisir').first().json.media_id),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "c00d20c2-64db-53b1-9485-ff041592ffe6",
+      "name": "MZ · FB publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        9960
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "ccd0ecb4-1157-55d8-acf1-2e45611f9088",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f2a7d9a1-6b75-5dc1-b4bd-7b5a75f02642",
+      "name": "MZ · FB publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        10080
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('MZ · FB publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "7644b29b-32c2-527b-985b-b766d2a141f2",
+      "name": "MZ · FB publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        10200
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "eb65bc8a-a254-5fad-aea1-4355772ff8fd",
+      "name": "MZ · FB publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        10320
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!(r.success || r.post_id) && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "7dc73538-da5e-5666-90d8-735f94b72a19",
+      "name": "MZ · FB publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        10440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"recycle-story\",key:String('MZ/fb/'+$('MZ · Choisir').first().json.media_id),token:$('MZ · FB publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "b63a62e3-ac2f-581e-9751-620ab96255b4",
+      "name": "MZ · FB publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        10560
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "cf1de012-6980-5f4d-a376-b63bf663ef34",
+      "name": "MZ · FB publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        10680
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1b96b18e-2b0a-5edd-8822-d56d546977ed",
+      "name": "MZ · Mémoriser publication ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        10800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f9c6511e-6914-548b-b18b-48ae69c1da9e",
+              "leftValue": "={{ $json.simulation !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a7c18ec4-c084-5ad1-9660-51b56b9afc9c",
+      "name": "MZ · Mémoriser résultats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        10920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/merge",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:'recycle-history',key:'MZ',media_id:$json.media_id,instagram:$json.instagram,facebook:$json.facebook}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "d786007a-aaff-5573-b495-4cfb9267e7d8",
+      "name": "MZ · Résumé final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        11040
+      ],
+      "parameters": {
+        "jsCode": "return $('MZ · Bilan').all();"
+      }
+    },
+    {
+      "id": "b06d5a04-f547-5dea-a04e-c2df0f243e7d",
+      "name": "Fiabilité · version 2026-10-10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        11160
+      ],
+      "parameters": {
+        "content": "Registre durable, reprises bornées et résultats par plateforme. Voir docs/n8n-fiabilite.md.",
+        "height": 140,
+        "width": 420
+      }
+    }
+  ],
+  "connections": {
+    "MZ · Planifié": {
+      "main": [
+        [
+          {
+            "node": "MZ · Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manuel": {
+      "main": [
+        [
+          {
+            "node": "MZ · Config",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "VB · Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Config": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG médias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Choisir": {
+      "main": [
+        [
+          {
+            "node": "MZ · Extrait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Extrait": {
+      "main": [
+        [
+          {
+            "node": "MZ · Publier ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Publier ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · Bilan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG conteneur": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG attente": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG statut": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG prête ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG prête ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · IG encore ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG encore ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG attente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · FB démarrer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB démarrer": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB télécharger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB télécharger": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB taille",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB taille": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB envoyer": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Planifié": {
+      "main": [
+        [
+          {
+            "node": "VB · Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Config": {
+      "main": [
+        [
+          {
+            "node": "VB · IG médias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Choisir": {
+      "main": [
+        [
+          {
+            "node": "VB · Extrait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Extrait": {
+      "main": [
+        [
+          {
+            "node": "VB · Publier ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Publier ?": {
+      "main": [
+        [
+          {
+            "node": "VB · IG conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · Bilan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG conteneur": {
+      "main": [
+        [
+          {
+            "node": "VB · IG attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG attente": {
+      "main": [
+        [
+          {
+            "node": "VB · IG statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG statut": {
+      "main": [
+        [
+          {
+            "node": "VB · IG prête ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG prête ?": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · IG encore ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG encore ?": {
+      "main": [
+        [
+          {
+            "node": "VB · IG attente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · FB démarrer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB démarrer": {
+      "main": [
+        [
+          {
+            "node": "VB · FB télécharger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB télécharger": {
+      "main": [
+        [
+          {
+            "node": "VB · FB taille",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB taille": {
+      "main": [
+        [
+          {
+            "node": "VB · FB envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB envoyer": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG médias": {
+      "main": [
+        [
+          {
+            "node": "VB · Historique durable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Historique durable": {
+      "main": [
+        [
+          {
+            "node": "VB · Choisir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · IG publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Données": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "VB · IG publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · IG publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "VB · FB démarrer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · FB publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Données": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "VB · FB publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · FB publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "VB · Bilan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Bilan": {
+      "main": [
+        [
+          {
+            "node": "VB · Mémoriser publication ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Mémoriser publication ?": {
+      "main": [
+        [
+          {
+            "node": "VB · Mémoriser résultats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VB · Résumé final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Mémoriser résultats": {
+      "main": [
+        [
+          {
+            "node": "VB · Résumé final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VB · Résumé final": {
+      "main": [
+        [
+          {
+            "node": "VB · Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG médias": {
+      "main": [
+        [
+          {
+            "node": "MZ · Historique durable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Historique durable": {
+      "main": [
+        [
+          {
+            "node": "MZ · Choisir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · IG publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Données": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "MZ · IG publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · IG publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB démarrer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · FB publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Données": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "MZ · FB publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · FB publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "MZ · Bilan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Bilan": {
+      "main": [
+        [
+          {
+            "node": "MZ · Mémoriser publication ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Mémoriser publication ?": {
+      "main": [
+        [
+          {
+            "node": "MZ · Mémoriser résultats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "MZ · Résumé final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Mémoriser résultats": {
+      "main": [
+        [
+          {
+            "node": "MZ · Résumé final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MZ · Résumé final": {
+      "main": [
+        [
+          {
+            "node": "MZ · Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "VbErreursAlerte1",
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

@@ -1,0 +1,3106 @@
+{
+  "snapshot_date": "2026-12-02",
+  "workflows": [
+    {
+      "id": "7YuYOdKwY7tZQceq",
+      "name": "Muzrappel — Publier les Reels Instagram et Facebook",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "IG · Créer conteneur",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Statut",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "IG · Publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Envoyer couverture",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Envoyer couverture · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Envoyer couverture · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 62
+    },
+    {
+      "id": "AFIa1WdJcKzrXQD5",
+      "name": "VocaBag — Répondre aux exercices en commentaires",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "BD · Reels récents",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "IG · Commentaires",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Répondre",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Telegram IG",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "YT · Commentaires",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Répondre",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Telegram YT",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 20
+    },
+    {
+      "id": "AYNLCN4vrKQigCZo",
+      "name": "Coran — test playlists YouTube (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "playlists youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "creer playlist test",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "ajouter test",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "supprimer playlist test",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        }
+      ],
+      "node_count": 6
+    },
+    {
+      "id": "C7woZMtjjgcnTOm9",
+      "name": "Commun — Relever les statistiques hebdomadaires",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "VB · IG médias",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · IG vues",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · IG compte",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · FB vidéos",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · FB page",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · YT chaîne",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "VB · YT uploads",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "VB · YT stats",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "VB · IA",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "MZ · IG médias",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · IG vues",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · IG compte",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · FB vidéos",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · FB page",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · YT chaîne",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "MZ · YT uploads",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "MZ · YT stats",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "MZ · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "VB · Comparer relevés",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · Comparer relevés",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 32
+    },
+    {
+      "id": "CwG8qJDaAnDgGJP6",
+      "name": "VocaBag — Relire les brouillons Instagram",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Aperçu · Service",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Relecture · Service",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 6
+    },
+    {
+      "id": "D0P5tnn1eaZd060U",
+      "name": "VocaBag — Mesurer les images Instagram à 48h et 7j",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Échéances",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Lire métrique",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Conserver mesure",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 5
+    },
+    {
+      "id": "FFiqDzWiMSQWifNL",
+      "name": "Muzrappel — Publier les stories de quiz et de rappels",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Hadiths publiés",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Rendre image",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Créer conteneur",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Publier",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "FB · Photo non publiée",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Publier story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Extrait du Reel",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Conteneur vidéo",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Statut vidéo",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Publier vidéo",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "FB · Démarrer vidéo",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Envoyer vidéo",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Publier vidéo",
+          "types": [
+            "facebookGraphApi"
+          ]
+        }
+      ],
+      "node_count": 27
+    },
+    {
+      "id": "FS8LRKUq8hyyVNUe",
+      "name": "VocaBag — Vérifier et rattraper les publications",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "BD · Vidéo du jour",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "IG · Publications",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Stories",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Vidéos",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Stories",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "YT · Chaîne",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Dernières vidéos",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "R · IG objet",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "R · FB objet",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "R · Héberger",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "R · Marquer",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "YT · Republier",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Marquer",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "YT · Signaler rattrapage",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "YT · Republier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "YT · Republier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 53
+    },
+    {
+      "id": "JfTFS7zHgdTIWmTr",
+      "name": "Coran — test Instagram account 3 (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "qui est le compte",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "pages et comptes",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "creer conteneur reel (sans publier)",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut conteneur",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 7
+    },
+    {
+      "id": "JkrJVjjIDfZJHRiz",
+      "name": "Coran — test alertes Telegram (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "envoyer telegram",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 3
+    },
+    {
+      "id": "LEGwXhhRQIo9KaSO",
+      "name": "Coran — test token Instagram (temporaire)",
+      "source_active": false,
+      "required_credentials": [],
+      "node_count": 2
+    },
+    {
+      "id": "NSD9NhRU6hgPpEcy",
+      "name": "Commun — Republier les Reels en stories",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "MZ · IG médias",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · Extrait",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · IG conteneur",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · IG statut",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · IG publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · FB démarrer",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · FB envoyer",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · FB publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "MZ · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "VB · IG médias",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · Extrait",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · IG conteneur",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · IG statut",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · IG publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · FB démarrer",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · FB envoyer",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · FB publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "VB · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "VB · Historique durable",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · IG publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · IG publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · FB publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · FB publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "VB · Mémoriser résultats",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · Historique durable",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · IG publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · IG publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · FB publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · FB publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "MZ · Mémoriser résultats",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 84
+    },
+    {
+      "id": "O6UlpGCRqII08Ivn",
+      "name": "Coran — test Reel Facebook en brouillon (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "media test",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page facebook",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 18
+    },
+    {
+      "id": "VbErreursAlerte1",
+      "name": "VocaBag — Signaler les erreurs sur Telegram",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Classer incident",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte Telegram · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte Telegram · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte sans registre",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 17
+    },
+    {
+      "id": "VbNewsletterHeb1",
+      "name": "VocaBag — Envoyer la newsletter hebdomadaire",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Test",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Articles récents",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Vidéos de la semaine",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Mots",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Abonnés",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Envoyer",
+          "types": [
+            "smtp"
+          ]
+        },
+        {
+          "node": "Bilan Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Rien à envoyer",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Composer · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Envoyer · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Envoyer · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 33
+    },
+    {
+      "id": "VbSocialBlog0001",
+      "name": "VocaBag — Rédiger, valider et publier les articles de blog",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Lancer la rédaction",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Suivre les articles",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Webhook",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "E-mail brouillon",
+          "types": [
+            "smtp"
+          ]
+        },
+        {
+          "node": "Rattraper les articles",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Lien de validation",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "E-mail suivi",
+          "types": [
+            "smtp"
+          ]
+        },
+        {
+          "node": "Lire article · Service",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Décider article · Service",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 23
+    },
+    {
+      "id": "VbSocialCarrous1",
+      "name": "VocaBag — Publier les carrousels reçus sur Telegram",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Aide",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Refus",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Télécharger image",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Héberger image",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Répondre",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Signaler erreur",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Créer conteneur · IG",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Créer carrousel · IG",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Statut conteneur · IG",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Publier · IG",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Permalien · IG",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Photo non publiée · FB",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Publier · FB",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Signaler · FB",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Publier · IG · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Publier · IG · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Publier · FB · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Publier · FB · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Mettre en tampon · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Mettre en tampon · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Métadonnées carrousel",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Préparation album · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Préparation album · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Revalidation IG · Sources",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Revalidation IG · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Revalidation IG · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Revalidation FB · Sources",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Revalidation FB · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Revalidation FB · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 110
+    },
+    {
+      "id": "VbSocialStories1",
+      "name": "VocaBag — Publier les stories pédagogiques",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Test",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Tirer un mot",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Mots du reel",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Rendre question",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Rendre réponse",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Rendre visuel final",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Reel du jour",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Héberger vidéo",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Créer conteneur · IG story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Créer carrousel · IG story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Statut conteneur · IG story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Publier · IG story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Permalien · IG story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Créer conteneur · IG visuel final",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Créer carrousel · IG visuel final",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Statut conteneur · IG visuel final",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Publier · IG visuel final",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Permalien · IG visuel final",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "Démarrer vidéo · FB story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Envoyer vidéo · FB story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Publier vidéo · FB story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Photo non publiée · FB story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Publier photo · FB story",
+          "types": [
+            "facebookGraphApi"
+          ]
+        }
+      ],
+      "node_count": 101
+    },
+    {
+      "id": "VocaBagCommenter1",
+      "name": "VocaBag — Commenter d’autres chaînes YouTube",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "YouTube search",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YouTube videos details",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Poster commentaire",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Notifier sur Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 12
+    },
+    {
+      "id": "WFKPD7GzMgbEuM5F",
+      "name": "VocaBag — Publier les Reels Instagram et Facebook",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "IG · Créer conteneur",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Statut",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Publier",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "IG · Publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Publier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "FB · Publier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 48
+    },
+    {
+      "id": "Zy0MXYhCnpkProtw",
+      "name": "VocaBag — Images du dossier · Instagram",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "IG · Sélectionner",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Créer image",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Statut",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Publier",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "IG · Enregistrer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Article",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Qualité avant création",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Qualité avant envoi",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Préparation dossier · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Préparation dossier · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Préparation before_create · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Préparation before_create · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Préparation before_publish · Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Préparation before_publish · Notification reçue",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "IG · Créer album",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 44
+    },
+    {
+      "id": "a65d3eb62815ad98",
+      "name": "FROUTNA — Episode Post Production",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "Soumettre les épisodes",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Lire la progression",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 8
+    },
+    {
+      "id": "eSABPiZmB8tjkT39",
+      "name": "Muzrappel — Répondre aux commentaires Amin",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "HTTP Request",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "HTTP Request1",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "IG · Médias récents",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Commentaires",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Répondre",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Vidéos et commentaires",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Répondre",
+          "types": [
+            "facebookGraphApi"
+          ]
+        }
+      ],
+      "node_count": 15
+    },
+    {
+      "id": "eUErVpA15sgk6j1m",
+      "name": "Muzrappel — Signaler les erreurs sur Telegram",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "Classer incident",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte Telegram · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte Telegram · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Alerte sans registre",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 17
+    },
+    {
+      "id": "fNztMtYeIcAUq1SH",
+      "name": "RapidVideoMaker — Produire et publier les vidéos d’actualité",
+      "source_active": false,
+      "required_credentials": [],
+      "node_count": 97
+    },
+    {
+      "id": "fzBtP9fCT0fNRQXK",
+      "name": "TikTok — Connecter le compte (OAuth)",
+      "source_active": false,
+      "required_credentials": [],
+      "node_count": 4
+    },
+    {
+      "id": "hxBCEUmZD7T9rzTe",
+      "name": "Coran — test stories IG/FB sans publier (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "media reel",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page token",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "ig story conteneur url",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "ig story conteneur binaire",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut conteneur url",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut conteneur binaire",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 17
+    },
+    {
+      "id": "ixlsBGrzOeP8BmKk",
+      "name": "VocaBag — Produire et publier la vidéo quotidienne",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Selectionner mots",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Upload a video",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Poll video soundtrack",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Enregistrer video (suivi)",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Marquer YouTube (suivi)",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Marquer Instagram (suivi)",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Commenter YouTube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Marquer Facebook (suivi)",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Réserver fabrication",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Confirmer fabrication",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Contrôler fichier final",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Choisir theme · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Construire requete mots · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Selectionner mots · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Preparer reveals · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Upload a video · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Upload a video · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Aperçu du quiz VocaBag",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Cartes VocaBag",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Temps pour répondre",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Lancer le Reel RVM",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 229
+    },
+    {
+      "id": "j7JYvC3gN4Q7ZgKe",
+      "name": "Coran — Produire et publier les vidéos TikTok et YouTube (v1)",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "uploader youtube1",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "creer reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "publier reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "infos reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "envoyer telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "page facebook",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "playlists youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "creer playlist youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "ajouter a la playlist youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "traduire video youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "buffer compte",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "buffer canaux",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "publier tiktok buffer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut tiktok buffer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "generer accroche",
+          "types": [
+            "googlePalmApi"
+          ]
+        },
+        {
+          "node": "premier commentaire instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "controle ia pexels",
+          "types": [
+            "googlePalmApi"
+          ]
+        },
+        {
+          "node": "rendi voix",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut voix",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "chercher video pixabay",
+          "types": [
+            "httpQueryAuth"
+          ]
+        },
+        {
+          "node": "rendi coupe fond",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut coupe fond",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 205
+    },
+    {
+      "id": "md9TxRq3xSvaLzJv",
+      "name": "Coran — test page Facebook (temporaire, lecture seule)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "qui suis-je",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "pages",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "permissions",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 4
+    },
+    {
+      "id": "mnOWUIQWTjxzIgba",
+      "name": "Coran — Produire et publier les vidéos TikTok, YouTube et Instagram (v2)",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "uploader youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "stats reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "abonnes instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "creer reel instagram ancien",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut reel instagram ancien",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "publier reel instagram ancien",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "infos reel instagram ancien",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "envoyer telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "page facebook",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "playlists youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "creer playlist youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "ajouter a la playlist youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "stats youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "media reel story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page facebook story",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "creer story instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut story instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "statut story instagram 2",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "publier story instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "lire commentaires instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page facebook commentaires",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "chaine youtube commentaires",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "lire commentaires youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "ia classer commentaires",
+          "types": [
+            "googlePalmApi"
+          ]
+        },
+        {
+          "node": "telegram commentaires",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "repondre instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "repondre youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "telegram echec reponse",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "media reel semaine",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "uploader youtube semaine",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "traduire video youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "buffer compte",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "buffer canaux",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "publier tiktok buffer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut tiktok buffer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "premier commentaire instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "token meta",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page facebook rapport",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "reels des comptes",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "ecrire commentaires",
+          "types": [
+            "googlePalmApi"
+          ]
+        },
+        {
+          "node": "envoyer reels a commenter",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "garder image telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "rendi balade",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut balade",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "rendi voix",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut voix",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "ia fonds du canal",
+          "types": [
+            "googlePalmApi"
+          ]
+        },
+        {
+          "node": "rendi dhikr",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "statut dhikr",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "dhikr buffer compte",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "dhikr buffer canaux",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "dhikr publier tiktok",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "dhikr statut tiktok",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "dhikr page facebook",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "dhikr envoyer telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "dhikr creer reel instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "dhikr statut instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "dhikr publier instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "dhikr infos instagram",
+          "types": [
+            "instagramApi"
+          ]
+        }
+      ],
+      "node_count": 358
+    },
+    {
+      "id": "rJgojRa6KiXK49S5",
+      "name": "Muzrappel — Vérifier et rattraper les publications",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "IG · Publications",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "IG · Stories",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Vidéos",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "FB · Stories",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "YT · Chaîne",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Dernières vidéos",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "BD · Stock",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Alerte Telegram",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "R · IG objet",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "R · FB objet",
+          "types": [
+            "facebookGraphApi"
+          ]
+        },
+        {
+          "node": "R · Héberger",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "R · Marquer",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "YT · Republier",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Marquer",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "YT · Signaler rattrapage",
+          "types": [
+            "telegramApi"
+          ]
+        },
+        {
+          "node": "YT · Republier · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "YT · Republier · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        }
+      ],
+      "node_count": 53
+    },
+    {
+      "id": "xBZW2DbQ27DllSXy",
+      "name": "Coran — test lecture commentaires (temporaire)",
+      "source_active": false,
+      "required_credentials": [
+        {
+          "node": "permissions meta",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "commentaires instagram",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "page facebook",
+          "types": [
+            "instagramApi"
+          ]
+        },
+        {
+          "node": "chaine youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "commentaires youtube",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "ia proposer reponses",
+          "types": [
+            "googlePalmApi"
+          ]
+        }
+      ],
+      "node_count": 10
+    },
+    {
+      "id": "y3L85t9otCm68hS5",
+      "name": "Muzrappel — Produire et publier la vidéo quotidienne",
+      "source_active": true,
+      "required_credentials": [
+        {
+          "node": "Execute had sql",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Create video",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Poll video status",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Poll video concatened status",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Create video concatened with soundtrack",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Poll video concatened with soundtrack status",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Execute had upd sql",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Upload a video",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Add a playlist item",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "Execute a SQL query1",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Marquer posted Instagram",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Marquer posted Facebook",
+          "types": [
+            "mySql"
+          ]
+        },
+        {
+          "node": "Réserver fabrication",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Confirmer fabrication",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Contrôler fichier final",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Get had req sql · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Execute had sql · Mémoriser",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Upload a video · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Upload a video · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Préparer images conformes",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 1 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 2 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 3 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 4 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 5 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 6 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 7 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 8 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 9 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 10 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 11 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 12 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 13 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 14 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 15 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 16 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 17 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 18 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 19 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 20 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 21 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 22 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 23 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 24 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 25 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 26 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 27 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 28 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 29 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Assembler 30 scène(s)",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Charger métadonnées MuzRappel",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "Repérer couverture MuzRappel",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "YT · Envoyer couverture",
+          "types": [
+            "youTubeOAuth2Api"
+          ]
+        },
+        {
+          "node": "YT · Envoyer couverture · Réserver",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "YT · Envoyer couverture · Confirmer",
+          "types": [
+            "httpHeaderAuth"
+          ]
+        },
+        {
+          "node": "YT · Signaler couverture",
+          "types": [
+            "telegramApi"
+          ]
+        }
+      ],
+      "node_count": 151
+    }
+  ],
+  "redactions": [
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Chercher image highlight.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Generer audio highlight.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll audio highlight.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer video highlight.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll video highlight.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Chercher image intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Generer audio intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll audio intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer video intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll video intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Chercher image outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Generer audio outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll audio outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer video outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll video outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Chercher image titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Generer audio titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll audio titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer video titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll video titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer video finale.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Poll video finale.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "fNztMtYeIcAUq1SH",
+      "parameter": "nodes.Creer conteneur Instagram (A CONFIGURER).parameters.bodyParameters.parameters.3.value"
+    },
+    {
+      "workflow": "fzBtP9fCT0fNRQXK",
+      "parameter": "nodes.echanger tokken.parameters.bodyParameters.parameters.1.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Chercher image Pexels.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio question.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio question.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video question.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video question.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio reponse.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio reponse.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video reponse.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video reponse.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Chercher image intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video intro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Chercher image outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video outro.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video finale.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video finale.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio reponse (duel A).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio reponse (duel A).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video reponse (duel A).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video reponse (duel A).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio reponse (duel B).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio reponse (duel B).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video reponse (duel B).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video reponse (duel B).parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Generer audio titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll audio titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Poll video titre.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "ixlsBGrzOeP8BmKk",
+      "parameter": "nodes.Creer video avec soundtrack.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "j7JYvC3gN4Q7ZgKe",
+      "parameter": "nodes.chercher video verset.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "j7JYvC3gN4Q7ZgKe",
+      "parameter": "nodes.config.parameters.assignments.assignments.0.value"
+    },
+    {
+      "workflow": "j7JYvC3gN4Q7ZgKe",
+      "parameter": "nodes.config.parameters.assignments.assignments.2.value"
+    },
+    {
+      "workflow": "j7JYvC3gN4Q7ZgKe",
+      "parameter": "nodes.config.parameters.assignments.assignments.3.value"
+    },
+    {
+      "workflow": "mnOWUIQWTjxzIgba",
+      "parameter": "nodes.chercher video verset.parameters.headerParameters.parameters.0.value"
+    },
+    {
+      "workflow": "mnOWUIQWTjxzIgba",
+      "parameter": "nodes.config.parameters.assignments.assignments.0.value"
+    },
+    {
+      "workflow": "mnOWUIQWTjxzIgba",
+      "parameter": "nodes.config.parameters.assignments.assignments.2.value"
+    }
+  ],
+  "imported_workflows_inactive": true,
+  "literal_secret_redaction_review": {
+    "workflows_changed": [
+      "j7JYvC3gN4Q7ZgKe",
+      "mnOWUIQWTjxzIgba"
+    ],
+    "distinct_values_redacted": 1
+  }
+}

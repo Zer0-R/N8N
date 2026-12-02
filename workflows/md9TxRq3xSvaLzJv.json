@@ -1,0 +1,146 @@
+{
+  "id": "md9TxRq3xSvaLzJv",
+  "name": "Coran — test page Facebook (temporaire, lecture seule)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "dc6884dc-b606-4f4e-af78-086c461dc42a",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bd0dd32d-41e8-43e7-8e06-9e9021ac05be",
+      "name": "qui suis-je",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "url": "https://graph.facebook.com/v23.0/me",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7c8302e9-da7e-4f2f-b8b8-378fdd2535ba",
+      "name": "pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "url": "https://graph.facebook.com/v23.0/me/accounts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,tasks,instagram_business_account"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "453a04f4-1817-4b6a-876d-a07b3e0b2e5c",
+      "name": "permissions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "url": "https://graph.facebook.com/v23.0/me/permissions",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permission,status"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "qui suis-je",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "qui suis-je": {
+      "main": [
+        [
+          {
+            "node": "pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "pages": {
+      "main": [
+        [
+          {
+            "node": "permissions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all"
+  }
+}

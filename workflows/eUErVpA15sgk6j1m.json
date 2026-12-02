@@ -1,0 +1,498 @@
+{
+  "id": "eUErVpA15sgk6j1m",
+  "name": "Muzrappel — Signaler les erreurs sur Telegram",
+  "active": false,
+  "nodes": [
+    {
+      "id": "09558da8-62c7-5aa4-ba28-5f5c63bd9bea",
+      "name": "Erreur",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c94f05d1-4c36-570b-ad08-66ef6390d35b",
+      "name": "Préparer alerte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst wf = d.workflow || {};\nconst ex = d.execution || {};\nconst er = ex.error || d.trigger?.error || {};\nreturn [{ json: {\n  workflow_name: wf.name || wf.id || '?',\n  node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n  execution_url: ex.url || '', mode: ex.mode || '',\n  incident: {\n    workflow: wf.id || wf.name || '?',\n    node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n    owner: String(ex.id || ''),\n    message: String(er.message || er.description || 'erreur inconnue')\n  }\n} }];\n"
+      }
+    },
+    {
+      "id": "37127756-1a9b-5f18-a575-18b3881ab852",
+      "name": "Alerte Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "b570c1de-a760-5db9-a5d1-305e336cdb01",
+      "name": "Classer incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        500,
+        1560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/incident",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.incident) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "8a5b836e-6857-5396-b394-1d9cbe7ceb18",
+      "name": "Message incident",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        1680
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst d = $('Préparer alerte').first().json;\nconst available = $json.ok === true;\nconst raw = d.incident.message;\nconst safe = raw.replace(/https?:\\/\\/\\S+|wss?:\\/\\/\\S+/g,'[URL]')\n  .replace(/Bearer\\s+\\S+|rvm_[a-f0-9]+/gi,'[jeton masqué]');\nconst r = available ? $json : {\n  key:d.incident.workflow+'/'+d.node,\n  cause:'registre indisponible',\n  message:safe,\n  action:'Vérifier le service média. Cette alerte est envoyée directement pour rester visible.'\n};\nconst url = /^https?:\\/\\//.test(d.execution_url) ? d.execution_url : '';\nreturn [{ json: {\n  incident_key: r.key,\n  ledger_available: available,\n  texte: [\n    '🚨 <b>' + e(d.workflow_name) + '</b>',\n    'Étape : ' + e(d.node), 'Cause : ' + e(r.cause),\n    'Erreur : ' + e(r.message), 'Suite : ' + e(r.action),\n    url ? '<a href=\"' + e(url) + '\">Voir l’exécution</a>' : ''\n  ].filter(Boolean).join('\\n')\n} }];\n"
+      }
+    },
+    {
+      "id": "09a623a4-6cc5-5cd0-88c9-f9bdfcc1a005",
+      "name": "Alerte Telegram · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        1800
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "83a0dcf5-562a-5b73-ba49-fc21def7b81d",
+      "name": "Alerte Telegram · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        1920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"alert\",key:String($('Message incident').item.json.incident_key),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "a1dd6204-1800-5852-8246-e39fbdfb72c1",
+      "name": "Alerte Telegram · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2040
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d91b1214-ff6a-5043-9345-dca1c002bbba",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7eeff445-ca3d-5c22-8de8-cbf36c484456",
+      "name": "Alerte Telegram · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2160
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('Alerte Telegram · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "b0b24aae-f8bf-591a-9cda-df78800690c3",
+      "name": "Alerte Telegram · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2280
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "c62a411b-98b0-5f85-977a-65015c554e12",
+      "name": "Alerte Telegram · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2400
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = r.ok === true || !!r.message_id || !!r.result?.message_id;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "c2734ccb-249d-505a-8a97-4e919b08c865",
+      "name": "Alerte Telegram · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        2520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"alert\",key:String($('Message incident').item.json.incident_key),token:$('Alerte Telegram · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "15153441-e13d-5f5e-be90-1b85882ea67a",
+      "name": "Alerte Telegram · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2640
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "db1833b3-f59d-5e00-8f36-416f191e3dbb",
+      "name": "Alerte Telegram · Sortie",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2760
+      ],
+      "parameters": {
+        "jsCode": "for (const it of $input.all()) if (it.json.error) throw new Error(String(it.json.error.message || it.json.error)); return $input.all();"
+      }
+    },
+    {
+      "id": "1791317d-4a3f-51e2-8d03-273f6280820e",
+      "name": "Registre incident disponible ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        2880
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d45f1dcf-c0d8-5b1d-afa0-a8b16e3dfc60",
+              "leftValue": "={{ $json.ledger_available === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c09646a2-225a-57c1-b825-a05f21b36a80",
+      "name": "Alerte sans registre",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        500,
+        3000
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ $json.texte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "af2387b2-9c3f-5e58-ad7c-bef853bf085b",
+      "name": "Fiabilité · version 2026-10-10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        3120
+      ],
+      "parameters": {
+        "content": "Registre durable, reprises bornées et résultats par plateforme. Voir docs/n8n-fiabilite.md.",
+        "height": 140,
+        "width": 420
+      }
+    }
+  ],
+  "connections": {
+    "Erreur": {
+      "main": [
+        [
+          {
+            "node": "Préparer alerte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer alerte": {
+      "main": [
+        [
+          {
+            "node": "Classer incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classer incident": {
+      "main": [
+        [
+          {
+            "node": "Message incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message incident": {
+      "main": [
+        [
+          {
+            "node": "Registre incident disponible ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Réserver": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerte Telegram · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Données": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram · Sortie": {
+      "main": [
+        []
+      ]
+    },
+    "Registre incident disponible ?": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alerte sans registre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

@@ -1,0 +1,387 @@
+{
+  "id": "VocaBagCommenter1",
+  "name": "VocaBag — Commenter d’autres chaînes YouTube",
+  "active": false,
+  "nodes": [
+    {
+      "id": "972577ea-7114-4787-9240-d32039e0e0f2",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 12,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "98a918d2-385e-4db5-8389-b5a57ed91abb",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "809b7d2f-a3d3-4185-96de-8ac565c5e582",
+      "name": "Choisir recherches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        112
+      ],
+      "parameters": {
+        "jsCode": "\n// 2 recherches YouTube tirées au hasard, en français pour l'instant (les modèles _en existent : ajouter des requêtes lang \"en\" ici pour élargir).\n// target = langue apprise, lang = langue du commentaire.\nconst pool = [\n  { q: \"apprendre darija marocain\", target: \"ary\", lang: \"fr\", w: 3 },\n  { q: \"apprendre l'arabe débutant\", target: \"ar\", lang: \"fr\", w: 3 },\n  { q: \"apprendre l'arabe vocabulaire\", target: \"ar\", lang: \"fr\", w: 2 },\n  { q: \"apprendre l'allemand débutant\", target: \"de\", lang: \"fr\", w: 2 },\n  { q: \"apprendre l'espagnol débutant\", target: \"es\", lang: \"fr\", w: 2 },\n  { q: \"apprendre l'anglais vocabulaire\", target: \"en\", lang: \"fr\", w: 1 },\n  { q: \"apprendre le turc débutant\", target: \"tr\", lang: \"fr\", w: 1 },\n  { q: \"apprendre le russe débutant\", target: \"ru\", lang: \"fr\", w: 1 },\n];\nconst bag = [...pool];\nconst picks = [];\nfor (let i = 0; i < 2; i++) {\n  const tot = bag.reduce((s, x) => s + x.w, 0);\n  let r = Math.random() * tot;\n  const idx = bag.findIndex(x => (r -= x.w) < 0);\n  picks.push(bag.splice(idx, 1)[0]);\n}\nconst after = new Date(Date.now() - 7 * 864e5).toISOString();\nreturn picks.map(p => ({ json: { q: p.q, lang: p.lang, target: p.target, publishedAfter: after } }));\n"
+      }
+    },
+    {
+      "id": "d7308c16-b765-42d9-b5a7-023cf2867fca",
+      "name": "YouTube search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        112
+      ],
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            },
+            {
+              "name": "maxResults",
+              "value": "8"
+            },
+            {
+              "name": "safeSearch",
+              "value": "strict"
+            },
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            },
+            {
+              "name": "relevanceLanguage",
+              "value": "={{ $json.lang }}"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $json.publishedAfter }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2daa943e-2295-4bd7-84a2-6708b29e565a",
+      "name": "Filtrer resultats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        112
+      ],
+      "parameters": {
+        "jsCode": "\n// Fusionne les résultats de recherche, écarte les vidéos déjà vues et celles de la chaîne VocaBag\nconst sd = $getWorkflowStaticData('global');\nconst seen = new Set(sd.seen || []);\nconst picks = $('Choisir recherches').all();\nconst ids = [];\nconst map = {};\n$input.all().forEach((it, i) => {\n  const p = (picks[i] && picks[i].json) || {};\n  for (const v of (it.json.items || [])) {\n    const id = v.id && v.id.videoId;\n    if (!id || seen.has(id) || ids.includes(id)) continue;\n    if (/vocabag/i.test((v.snippet && v.snippet.channelTitle) || '')) continue;\n    ids.push(id);\n    map[id] = { target: p.target, lang: p.lang };\n  }\n});\nif (!ids.length) return [];\nreturn [{ json: { ids: ids.slice(0, 20).join(','), map } }];\n"
+      }
+    },
+    {
+      "id": "c45f4ad0-9ab2-4ad9-b103-e78a52677e68",
+      "name": "YouTube videos details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        112
+      ],
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,statistics"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.ids }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3da0225-914e-4078-8d25-524158d8f1e5",
+      "name": "Selectionner candidats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        112
+      ],
+      "parameters": {
+        "jsCode": "\n// Garde max 3 vidéos : commentaires ouverts, audience modérée, pas de live, sujet = langue visée, français d'abord. Mémorise les ids vus.\nconst sd = $getWorkflowStaticData('global');\nsd.seen = sd.seen || [];\nconst items = $input.first().json.items || [];\nconst map = $('Filtrer resultats').first().json.map || {};\nconst KW = {\n  ary: /darija|dārija|دارجة|marocain|maroc/i,\n  ar: /arabe|arabic|عربي|العربية/i,\n  de: /allemand|german|deutsch/i,\n  es: /espagnol|spanish|español|espanol/i,\n  en: /anglais|english/i,\n  tr: /turc|turkish|türk/i,\n  ru: /russe|russian|русск/i,\n};\nconst LEARN = /apprend|learn|cours|le[çc]on|lesson|d[ée]butant|beginner|vocabulaire|vocabulary|expression|dites|dire|parler|speak|phrase|mots|grammaire|grammar|alphabet|prononc|conversation|tuto/i;\nconst vlang = v => ((v.snippet && (v.snippet.defaultAudioLanguage || v.snippet.defaultLanguage)) || '').toLowerCase();\nconst ok = items.filter(v => {\n  const s = v.statistics || {};\n  const sn = v.snippet || {};\n  const t = map[v.id] || {};\n  const views = Number(s.viewCount) || 0;\n  if (s.commentCount === undefined || views < 300 || views > 300000) return false;\n  if ((sn.liveBroadcastContent || 'none') !== 'none') return false;\n  // la langue visée doit figurer dans le titre ou le nom de la chaîne, et le titre/tags doivent signaler du contenu d'apprentissage\n  const head = (sn.title || '') + ' ' + (sn.channelTitle || '');\n  const learn = (sn.title || '') + ' ' + (sn.tags || []).join(' ');\n  if (!KW[t.target] || !KW[t.target].test(head) || !LEARN.test(learn)) return false;\n  // langue de la vidéo connue et différente de celle du commentaire → écartée\n  const l = vlang(v);\n  if (l && t.lang && !l.startsWith(t.lang)) return false;\n  return true;\n});\nconst isFr = v => (vlang(v).startsWith('fr') ? 1 : 0);\nok.sort((a, b) => isFr(b) - isFr(a) || Number(b.statistics.viewCount) - Number(a.statistics.viewCount));\nconst pick = ok.slice(0, 3);\nfor (const v of pick) sd.seen.push(v.id);\nsd.seen = sd.seen.slice(-500);\nreturn pick.map(v => ({ json: {\n  videoId: v.id,\n  title: v.snippet.title,\n  channel: v.snippet.channelTitle,\n  description: (v.snippet.description || '').slice(0, 400),\n  views: Number(v.statistics.viewCount),\n  comments: Number(v.statistics.commentCount),\n  target: (map[v.id] || {}).target,\n  lang: (map[v.id] || {}).lang,\n} }));\n"
+      }
+    },
+    {
+      "id": "c0a00c82-0d93-4dcb-a694-ab7559656ad7",
+      "name": "Loop Over Items",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1328,
+        112
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "f252d5fd-8db9-4b3b-81db-b2e43d8923d6",
+      "name": "Preparer message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        208
+      ],
+      "parameters": {
+        "jsCode": "\n// Commentaires préfabriqués par langue apprise (target) et langue du commentaire (lang). Aucun LLM.\nconst T = {\n  de_fr: [\n    \"L'allemand est une super langue, mais pas simple avec le masculin, le féminin et le neutre (der, die, das) 😅 Astuce : apprends toujours chaque nom avec son article. Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour la vidéo 🙌 L'allemand demande un peu de patience (genres, déclinaisons…), mais avec quelques mots de vocabulaire chaque jour on progresse vite. On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Les mots composés allemands sont impressionnants 😄 Handschuh = « gant », littéralement « chaussure de main ». Une fois les petits mots connus, on devine les grands ! Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"En allemand, le verbe part à la fin de la phrase dans les subordonnées, et ça déroute tout le monde 🙃 Le vocabulaire aide à s'y faire plus vite. Retrouve VocaBag sur notre chaîne 📲\",\n    \"Belle vidéo 👏 Astuce pour l'allemand : apprends chaque nom avec son article (der, die, das) plutôt que tout seul, ça évite bien des erreurs. On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Ça donne envie de s'y mettre ! L'allemand a des mots très logiques (Krankenhaus = « maison des malades », c'est-à-dire l'hôpital) et un peu de vocabulaire chaque jour suffit pour progresser. Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n  ],\n  es_fr: [\n    \"L'espagnol est une langue magnifique 🇪🇸 Le piège de beaucoup de débutants : ser vs estar. Astuce : ser pour ce qu'on est, estar pour comment on va ou où on se trouve. Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour la vidéo 🙌 En espagnol, quelques mots appris chaque jour font vite la différence. On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Petit détail que les francophones adorent : en espagnol, les points d'interrogation et d'exclamation s'écrivent aussi à l'envers au début de la phrase (¿ ?) 😄 Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"L'espagnol se prononce presque comme il s'écrit, c'est un vrai avantage pour débuter 🇪🇸 Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour la vidéo ! Attention aux faux amis entre le français et l'espagnol (« embarazada » veut dire enceinte, pas embarrassée 😅). On en parle aussi sur notre chaîne VocaBag 📲\",\n  ],\n  ar_fr: [\n    \"L'arabe est une langue magnifique, mais il faut un peu de patience avec l'alphabet et l'écriture de droite à gauche 😅 Quelques mots de vocabulaire chaque jour font vraiment la différence. Retrouve VocaBag sur notre chaîne 📲\",\n    \"En arabe, beaucoup de mots se construisent autour d'une racine de trois lettres : une fois qu'on l'a compris, on retient plus facilement les mots d'une même famille 🤯 Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"L'arabe s'écrit de droite à gauche et les voyelles courtes ne sont généralement pas écrites : ça surprend au début, mais on s'y habitue ! 🙂 Retrouve VocaBag sur notre chaîne 📲\",\n    \"Il existe l'arabe littéraire (celui des livres et des médias) et les dialectes du quotidien : savoir lequel on veut apprendre en premier aide beaucoup 😉 On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Belle vidéo 👏 En arabe, une lettre change un peu de forme selon sa place dans le mot (début, milieu, fin), un détail qui devient vite naturel avec la pratique. Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n  ],\n  ary_fr: [\n    \"Le darija est une langue vivante pleine de charme 🇲🇦 Il mêle arabe, amazigh, français et espagnol, et n'a pas d'orthographe standard : pas évident à apprendre ! Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour cette vidéo 🙏 On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Le darija, c'est la langue du quotidien au Maroc, très différente de l'arabe littéraire, et c'est ce qui la rend si vivante 🇲🇦 Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"Beaucoup de mots du darija viennent du français, de l'espagnol ou de l'amazigh : on en reconnaît parfois en les entendant 😄 Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour la vidéo 🙌 Comme le darija s'écrit de plusieurs façons (lettres arabes ou latines), le plus important est de l'entendre et de le répéter. On en parle aussi sur notre chaîne VocaBag 📲\",\n  ],\n  en_fr: [\n    \"L'anglais a l'air simple, mais la prononciation et les verbes irréguliers piègent tout le monde 😅 Quelques mots de vocabulaire chaque jour et ça s'installe. Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"L'anglais est partout, mais on bloque souvent sur la prononciation (« through », « though », « tough » 😅). Quelques mots par jour et ça s'installe. Retrouve VocaBag sur notre chaîne 📲\",\n    \"Les phrasal verbs (give up, look for…) sont un vrai casse-tête en anglais, mais on les retient mieux en contexte 👍 On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Merci pour la vidéo ! Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"Attention aux faux amis en anglais : « actually » veut dire « en fait », pas « actuellement » 😉 Retrouve VocaBag sur notre chaîne 📲\",\n  ],\n  tr_fr: [\n    \"Le turc est fascinant : les mots se construisent en collant des suffixes les uns aux autres, et l'harmonie vocalique change tout 🇹🇷 On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Bonne nouvelle pour les débutants : le turc s'écrit avec l'alphabet latin et se prononce presque comme il s'écrit 🇹🇷 Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"En turc, il n'y a pas de genre grammatical (ni masculin ni féminin), ça simplifie bien des choses 😊 Retrouve VocaBag sur notre chaîne 📲\",\n    \"Merci pour la vidéo ! Le turc s'apprend bien par petites touches quotidiennes de vocabulaire, surtout avec ses suffixes très réguliers. On en parle aussi sur notre chaîne VocaBag 📲\",\n  ],\n  ru_fr: [\n    \"Le russe fait peur au début (alphabet cyrillique, cas…), mais l'alphabet s'apprend plus vite qu'on ne le croit 🇷🇺 Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n    \"Bonne surprise pour les débutants : une fois l'alphabet cyrillique appris, beaucoup de mots russes se lisent comme ils s'écrivent 🇷🇺 Retrouve VocaBag sur notre chaîne 📲\",\n    \"Le russe n'utilise pas d'article (ni « le » ni « un »), ça en simplifie une partie ! Il reste les cas, mais avec du vocabulaire chaque jour on avance. On en parle aussi sur notre chaîne VocaBag 📲\",\n    \"Merci pour la vidéo 🙌 Le plus dur au début en russe, c'est l'alphabet, mais on s'y habitue vite. Plus de vocabulaire sur notre chaîne VocaBag 📲\",\n  ],\n  ar_en: [\n    \"Arabic is a beautiful language, it just takes some patience with the script and right-to-left writing 😅 A little vocabulary every day makes a big difference. More vocabulary on our VocaBag channel 📲\",\n    \"Fun fact: Arabic is written right to left and short vowels are usually left out, which surprises everyone at first 🙂 Daily vocabulary practice helps. Find VocaBag on our channel 📲\",\n    \"Modern Standard Arabic is used in books and media, while everyday speech uses dialects, so choosing one to start with really helps 😉 Find VocaBag on our channel 📲\",\n  ],\n  ary_en: [\n    \"Moroccan Darija is full of charm 🇲🇦 It blends Arabic, Amazigh, French and Spanish, so daily vocabulary practice really helps. More vocabulary on our VocaBag channel 📲\",\n    \"Darija is the everyday language of Morocco and quite different from Modern Standard Arabic, which makes it so lively 🇲🇦 More vocabulary on our VocaBag channel 📲\",\n    \"Many Darija words come from French, Spanish or Amazigh, so you may recognize a few already 😄 Find VocaBag on our channel 📲\",\n  ],\n};\nconst c = $('Loop Over Items').item.json;\nconst key = (T[c.target + '_' + c.lang] ? c.target + '_' + c.lang : c.target + '_fr');\nconst pool = T[key] || [];\n// Tirage aléatoire sans répétition : on épuise toutes les variantes d'une langue avant de recommencer\nconst sd = $getWorkflowStaticData('global');\nsd.used = sd.used || {};\nlet used = sd.used[key] || [];\nlet fresh = pool.filter(x => !used.includes(x));\nif (!fresh.length) { used = []; fresh = pool; }\nconst comment = pool.length ? fresh[Math.floor(Math.random() * fresh.length)] : '(aucun modèle pour cette langue)';\nif (pool.length) { used.push(comment); sd.used[key] = used; }\nconst cleaned = comment.replace(/https?:\\/\\/\\S+/g, '').trim();\nreturn { json: { videoId: c.videoId, comment: cleaned, title: c.title, channel: c.channel, views: c.views, comments: c.comments, target: c.target, lang: c.lang } };\n"
+      }
+    },
+    {
+      "id": "6e6eadd2-c379-4a71-b604-b44941745798",
+      "name": "Poster commentaire",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1760,
+        208
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ snippet: { videoId: $('Preparer message').item.json.videoId, topLevelComment: { snippet: { textOriginal: $('Preparer message').item.json.comment } } } }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "9f3dde53-779b-4cd5-a270-90e8e707d45d",
+      "name": "Notifier sur Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1984,
+        208
+      ],
+      "parameters": {
+        "chatId": "6980427615",
+        "text": "={{ (() => { const m = $('Preparer message').item.json; const e = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const ok = !!$json.id; const head = ok ? '✅ Commentaire posté' : '⚠️ Commentaire NON posté'; const err = ok ? '' : '\\n\\nErreur : ' + e(JSON.stringify($json.error || $json).slice(0, 300)); return head + '\\n\\n🎬 ' + e(m.title) + '\\n📺 ' + e(m.channel) + ' · ' + m.views + ' vues · ' + m.comments + ' commentaires\\n🔗 https://youtu.be/' + m.videoId + '\\n🌍 Modèle : ' + m.target + ' (' + m.lang + ')\\n\\n💬 ' + e(m.comment) + (ok ? '\\n\\n🔗 Commentaire : https://youtu.be/' + m.videoId + '&lc=' + $json.id : '') + err; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      }
+    },
+    {
+      "id": "9682f7a8-9fe3-4f47-b07a-c13bba5c8818",
+      "name": "Pause entre commentaires",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2208,
+        208
+      ],
+      "parameters": {
+        "amount": 2,
+        "unit": "minutes"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Choisir recherches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Choisir recherches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choisir recherches": {
+      "main": [
+        [
+          {
+            "node": "YouTube search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube search": {
+      "main": [
+        [
+          {
+            "node": "Filtrer resultats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrer resultats": {
+      "main": [
+        [
+          {
+            "node": "YouTube videos details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube videos details": {
+      "main": [
+        [
+          {
+            "node": "Selectionner candidats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selectionner candidats": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Preparer message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer message": {
+      "main": [
+        [
+          {
+            "node": "Poster commentaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poster commentaire": {
+      "main": [
+        [
+          {
+            "node": "Notifier sur Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifier sur Telegram": {
+      "main": [
+        [
+          {
+            "node": "Pause entre commentaires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause entre commentaires": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "errorWorkflow": "VbErreursAlerte1"
+  }
+}

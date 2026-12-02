@@ -1,0 +1,366 @@
+{
+  "id": "xBZW2DbQ27DllSXy",
+  "name": "Coran — test lecture commentaires (temporaire)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ce12290c-d0fd-41d7-aef2-b8b712381c91",
+      "name": "demarrer test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5225f26b-2c93-47ae-af06-52ed1880855c",
+      "name": "permissions meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "url": "https://graph.facebook.com/v23.0/me/permissions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "acca233e-f04c-4dbe-845c-ea393b767f44",
+      "name": "commentaires instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "url": "https://graph.facebook.com/v23.0/17841416942217581/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,caption,permalink,timestamp,comments_count,comments.limit(50){id,text,username,timestamp,replies{id,username,text}}"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a922e3c7-c281-48e8-b294-ba5508e88c77",
+      "name": "page facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "url": "https://graph.facebook.com/v23.0/1309087245631151",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "instagramApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,access_token"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ee26fbfb-ca1e-4117-baf1-4d2da28d90fe",
+      "name": "commentaires facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "url": "https://graph.facebook.com/v23.0/1309087245631151/video_reels",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,description,permalink_url,created_time,comments.limit(50){id,message,from,created_time,comments.limit(10){id,from,message}}"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $('page facebook').first().json.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "753a61a6-10a2-4440-92cc-8ab7fdadc5b5",
+      "name": "chaine youtube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/channels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "id,snippet"
+            },
+            {
+              "name": "mine",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "db93dd70-ed45-49a3-98c9-24753f724f54",
+      "name": "commentaires youtube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,replies"
+            },
+            {
+              "name": "allThreadsRelatedToChannelId",
+              "value": "={{ $('chaine youtube').first().json.items?.[0]?.id }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            },
+            {
+              "name": "order",
+              "value": "time"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6f552d61-075d-437e-9784-818ad7516d80",
+      "name": "rassembler commentaires",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const ig = $('commentaires instagram').first().json;\nconst fb = $('commentaires facebook').first().json;\nconst ch = $('chaine youtube').first().json;\nconst yt = $('commentaires youtube').first().json;\nconst nb = (ig.data || []).reduce((s, m) => s + (m.comments?.data || []).length, 0) + (fb.data || []).reduce((s, v) => s + (v.comments?.data || []).length, 0) + (yt.items || []).length;\nconst videoEx = 'Surah Ash-Shura 42:48 (Consultation) - Recitation: Mishary Rashid Alafasy - Translation: Saheeh International';\nconst exemples = [\n  'MashaAllah ❤️', 'Salam alaykoum, magnifique récitation', 'Quelle sourate svp ?', 'Who is the reciter?', 'جزاك الله خيرا', 'Ameen 🤲',\n  \"Est-ce que c'est haram d'écouter le Coran avec de la musique ?\", 'What does this verse mean exactly?', 'islam is fake lol', 'Gagne 500€ par jour, clique sur mon profil 💰',\n  'Can you post Surah Al-Kahf?', '🔥🔥🔥', \"Subhanallah, ça m'a fait pleurer\", 'Is music haram?'\n].map((t, i) => ({ plateforme: ['instagram', 'facebook', 'youtube'][i % 3], id: 'exemple_' + (i + 1), texte: t, video: videoEx, dejaRepondu: false }));\nreturn [{ json: { nb: { vrais: nb }, commentaires: exemples } }];"
+      }
+    },
+    {
+      "id": "bb744294-201c-4cf6-ab24-922c66e5a23d",
+      "name": "resultat test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const base = $('rassembler commentaires').first().json;\nconst r = $input.first().json;\nlet brut = r.candidates?.[0]?.content?.parts?.map(p => p.text).join('') ?? JSON.stringify(r);\nlet propositions = [];\ntry { propositions = JSON.parse(String(brut).replace(/^\\s*```(json)?/, '').replace(/```\\s*$/, '')); } catch (e) { propositions = [{ erreur: 'JSON illisible', brut: String(brut).slice(0, 2000) }]; }\nconst parId = Object.fromEntries(base.commentaires.map(c => [c.id, c]));\nreturn [{ json: {\n  nb: base.nb,\n  erreurIA: r.error?.message || r.error || null,\n  usage: r.usageMetadata || null,\n  propositions: Array.isArray(propositions) ? propositions.map(p => ({ texte: parId[p.id]?.texte, ...p })) : propositions\n} }];"
+      }
+    },
+    {
+      "id": "aa00a1f3-37f7-4e70-a502-b98e53c9411b",
+      "name": "ia proposer reponses",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: \"Tu gères les commentaires du compte Versescape, qui publie de courtes vidéos de récitation du Coran (récitant Mishary Rashid Alafasy) avec traduction Saheeh International. Pour chaque commentaire, renvoie un objet {id, categorie, langue, reponse}. Réponds avec UNIQUEMENT un tableau JSON de ces objets.\\n\\nCatégories :\\n- simple : salutations, remerciements, MashaAllah, SubhanAllah, Ameen, dou'as, emojis, compliments sur la récitation ou la vidéo.\\n- question_basique : question factuelle dont la réponse est dans le texte de la vidéo fourni ou évidente (quelle sourate/quel verset, nom du récitant, traduction utilisée, demande d'autres sourates -> remercier et inviter à s'abonner, sans rien promettre).\\n- religieux : toute question de jurisprudence, d'interprétation (tafsir), de sens d'un verset, de halal/haram, de croyance, de pratique, ou tout débat religieux.\\n- hostile : insulte, moquerie, provocation, critique de l'islam ou du compte.\\n- spam : publicité, liens, promotion, arnaque, texte sans rapport.\\n- autre : tout le reste, ou en cas de doute.\\n\\nRègles pour reponse :\\n- Seulement pour simple et question_basique ; sinon reponse = \\\"\\\".\\n- Une ou deux phrases courtes, chaleureuses, polies, dans la langue du commentaire.\\n- Peut inclure une courte dou'a (ex : Qu'Allah te récompense, Ameen wa iyyakum, جزاك الله خيرا), au plus un emoji (🤲 ou ❤️ ou 🌙).\\n- Varier les formulations d'un commentaire à l'autre.\\n- Ne jamais citer ni paraphraser un verset, ne jamais expliquer le sens d'un verset, ne jamais donner d'avis religieux, ne jamais inventer d'information. Si la réponse n'est pas évidente, catégorie autre.\\n- Pas de lien, pas de hashtag, pas de mention @.\" }] }, contents: [{ role: 'user', parts: [{ text: 'Commentaires (JSON) :\\n' + JSON.stringify($json.commentaires.filter(c => !c.dejaRepondu).slice(0, 30).map(c => ({ id: c.id, plateforme: c.plateforme, texte: c.texte, video: c.video }))) }] }], generationConfig: { temperature: 0.5, responseMimeType: 'application/json', maxOutputTokens: 4000 } }) }}",
+        "method": "POST",
+        "nodeCredentialType": "googlePalmApi",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent"
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "demarrer test": {
+      "main": [
+        [
+          {
+            "node": "permissions meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "permissions meta": {
+      "main": [
+        [
+          {
+            "node": "commentaires instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "commentaires instagram": {
+      "main": [
+        [
+          {
+            "node": "page facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "page facebook": {
+      "main": [
+        [
+          {
+            "node": "commentaires facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "commentaires facebook": {
+      "main": [
+        [
+          {
+            "node": "chaine youtube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "chaine youtube": {
+      "main": [
+        [
+          {
+            "node": "commentaires youtube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rassembler commentaires": {
+      "main": [
+        [
+          {
+            "node": "ia proposer reponses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ia proposer reponses": {
+      "main": [
+        [
+          {
+            "node": "resultat test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "commentaires youtube": {
+      "main": [
+        [
+          {
+            "node": "rassembler commentaires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}

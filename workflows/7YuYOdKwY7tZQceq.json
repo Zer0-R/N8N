@@ -1,0 +1,2094 @@
+{
+  "id": "7YuYOdKwY7tZQceq",
+  "name": "Muzrappel — Publier les Reels Instagram et Facebook",
+  "active": false,
+  "nodes": [
+    {
+      "id": "aab3e084-959b-5c09-9d91-7fdd9157a41a",
+      "name": "Entrée",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fc6d1a22-4b70-548f-b7f2-88123edfb28e",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Paramètres du compte + valeurs reçues du workflow appelant.\nconst entree = $input.first().json;\nif (!entree.folder && !entree.fiche?.folder && !entree.contexte) throw new Error('Identité du contenu manquante');\nreturn [{ json: {\n  graph: 'https://graph.facebook.com/v23.0',\n  graph_video: 'https://graph-video.facebook.com/v23.0',\n  ig_user: '17841472522032723',\n  fb_page: '501465773057138',\n  compte: 'Muz Rappel',\n  chat_id: '6980427615',\n  essais: 3,             // tentatives par plateforme\n  pause_s: 60,           // entre deux tentatives (< 65 s : l'exécution reste en mémoire)\n  poll_s: 15,            // entre deux lectures du statut du conteneur Instagram\n  poll_max_s: 600,       // traitement Instagram au-delà → tentative en échec\n  instagram: true, facebook: true, alerter: true, share_to_feed: true, contexte: '',\n  ...entree,\n} }];\n"
+      }
+    },
+    {
+      "id": "0cc2e757-4ada-5fe0-9371-119d487aeaea",
+      "name": "Instagram ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        400,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cd05dd66-ab5b-51d9-ad27-436cc5d46cc3",
+              "leftValue": "={{ $('Config').first().json.instagram !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "22ab0f3d-8042-52ed-bcc8-6adcb6eb276a",
+      "name": "IG · Créer conteneur",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        600,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.graph }}/{{ $('Config').first().json.ig_user }}/media",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "REELS"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('Config').first().json.video_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Config').first().json.caption }}"
+            },
+            {
+              "name": "share_to_feed",
+              "value": "={{ $('Config').first().json.share_to_feed === false ? \"false\" : \"true\" }}"
+            },
+            {
+              "name": "thumb_offset",
+              "value": "={{ Number.isInteger($('Config').first().json.cover_timestamp_ms) ? String($('Config').first().json.cover_timestamp_ms) : '0' }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "aaa2a88a-5ad5-5aa1-a923-c7aac61a28de",
+      "name": "IG · Départ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const msgErreur = j => {\n  if (!j) return 'réponse vide';\n  if (j.erreur) return String(j.erreur);\n  const e = j.error;\n  if (e) return [e.error_user_title, e.error_user_msg || e.message, e.code != null ? `(code ${e.code}${e.error_subcode ? '/' + e.error_subcode : ''})` : '']\n    .filter(Boolean).join(' ');\n  return JSON.stringify(j).slice(0, 300);\n};\nconst tokenInvalide = m => /\\(code 190\\b|access token|session has been invalidated/i.test(m);\nconst r = $input.first().json;\nif (r.id) return [{ json: { ok: true, creation_id: r.id, debut: Date.now() } }];\nreturn [{ json: { ok: false, erreur: msgErreur(r) } }];\n"
+      }
+    },
+    {
+      "id": "e394a071-49f3-5f90-af52-701ab6a0a843",
+      "name": "IG · Conteneur créé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "8c934dfa-4798-525c-b9d7-2ba3f5b935f8",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6b99b546-fbde-5fee-bf62-d2cc60a29fff",
+      "name": "IG · Attente",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        100
+      ],
+      "parameters": {
+        "amount": "={{ $('Config').first().json.poll_s }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "9acc1e50-3237-5c82-91ad-184a7692ea3b",
+      "name": "IG · Statut",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        1400,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.graph }}/{{ $('IG · Départ').last().json.creation_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code,status"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "3a5e6ca8-627c-51d8-b22f-32c5864223ad",
+      "name": "IG · Évaluer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const msgErreur = j => {\n  if (!j) return 'réponse vide';\n  if (j.erreur) return String(j.erreur);\n  const e = j.error;\n  if (e) return [e.error_user_title, e.error_user_msg || e.message, e.code != null ? `(code ${e.code}${e.error_subcode ? '/' + e.error_subcode : ''})` : '']\n    .filter(Boolean).join(' ');\n  return JSON.stringify(j).slice(0, 300);\n};\nconst tokenInvalide = m => /\\(code 190\\b|access token|session has been invalidated/i.test(m);\nconst cfg = $('Config').first().json;\nconst r = $input.first().json;\nconst depart = $('IG · Départ').last().json;\nif (r.error) return [{ json: { etat: 'echec', erreur: msgErreur(r) } }];\nconst s = r.status_code;\nif (s === 'FINISHED') return [{ json: { etat: 'pret' } }];\nif (s === 'ERROR' || s === 'EXPIRED') return [{ json: { etat: 'echec', erreur: `conteneur ${s} : ${r.status || ''}` } }];\nif (Date.now() - depart.debut > cfg.poll_max_s * 1000)\n  return [{ json: { etat: 'echec', erreur: `traitement Instagram trop long (${s || '?'} après ${cfg.poll_max_s} s)` } }];\nreturn [{ json: { etat: 'attente' } }];\n"
+      }
+    },
+    {
+      "id": "284e6b6d-830d-5d89-92f6-dac33b231d82",
+      "name": "IG · Prêt ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "9755c5ba-fb51-51b7-be59-30b0df0fbfa8",
+              "leftValue": "={{ $json.etat === 'pret' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0b48986d-3501-56ec-80c2-881d08f09fdc",
+      "name": "IG · En cours ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c317f8a1-5867-5755-bafc-fece2c583555",
+              "leftValue": "={{ $json.etat === 'attente' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "26333ddd-89a4-5e60-b1e1-0f75675c32a1",
+      "name": "IG · Publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        2000,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.graph }}/{{ $('Config').first().json.ig_user }}/media_publish",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('IG · Départ').last().json.creation_id }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "c7a05042-9e01-57e8-bb94-5a2f255d023b",
+      "name": "IG · Publié ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1d4f59f5-4c0b-5818-bb2e-33b4ae6bdd89",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "09f615a4-518d-5603-9c7c-c4a3891fe697",
+      "name": "IG · Échec",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const msgErreur = j => {\n  if (!j) return 'réponse vide';\n  if (j.erreur) return String(j.erreur);\n  const e = j.error;\n  if (e) return [e.error_user_title, e.error_user_msg || e.message, e.code != null ? `(code ${e.code}${e.error_subcode ? '/' + e.error_subcode : ''})` : '']\n    .filter(Boolean).join(' ');\n  return JSON.stringify(j).slice(0, 300);\n};\nconst tokenInvalide = m => /\\(code 190\\b|access token|session has been invalidated/i.test(m);\n// Une exécution de ce nœud = une tentative ratée ($runIndex compte les passages).\nconst cfg = $('Config').first().json;\nconst erreur = msgErreur($input.first().json);\nconst tentative = $runIndex + 1;\nreturn [{ json: { erreur, tentative, retenter: !tokenInvalide(erreur) && !/résultat incertain|opération en cours|vérification manuelle/i.test(erreur) && tentative < cfg.essais } }];\n"
+      }
+    },
+    {
+      "id": "a60f2b4f-7c48-5f04-96a9-65a61304ae11",
+      "name": "IG · Réessayer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "3b932e58-66ff-553c-b516-1486c0f2d771",
+              "leftValue": "={{ $json.retenter }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "52cf464f-9ca3-5bd5-8b1b-37d3a4f480de",
+      "name": "IG · Pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        500
+      ],
+      "parameters": {
+        "amount": "={{ $('Config').first().json.pause_s }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "8f2a49fe-af14-5f0b-ae89-e8179e15dce3",
+      "name": "IG · Fin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst j = $input.first().json;\nif (cfg.instagram === false) return [{ json: { instagram: 'ignoré' } }];\nif (j.id && j.erreur == null) return [{ json: { instagram_id: String(j.id) } }];\nreturn [{ json: { instagram_erreur: `${j.erreur} — ${j.tentative} tentative(s)` } }];\n"
+      }
+    },
+    {
+      "id": "2ecaa447-74e8-54ae-aaf1-32f02059d427",
+      "name": "Facebook ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "bf3ddc46-2e38-5fd8-9e82-25e4b0a87143",
+              "leftValue": "={{ $('Config').first().json.facebook !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "77abcdcd-b4f9-5936-9d20-2b646b3f35a2",
+      "name": "FB · Publier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        3000,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.graph_video }}/{{ $('Config').first().json.fb_page }}/videos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "file_url",
+              "value": "={{ $('Config').first().json.video_url }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $('Config').first().json.fb_title }}"
+            },
+            {
+              "name": "description",
+              "value": "={{ $('Config').first().json.fb_description }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "b3eed415-d5f0-53d1-8e5c-fe2058528f83",
+      "name": "FB · Évaluer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const msgErreur = j => {\n  if (!j) return 'réponse vide';\n  if (j.erreur) return String(j.erreur);\n  const e = j.error;\n  if (e) return [e.error_user_title, e.error_user_msg || e.message, e.code != null ? `(code ${e.code}${e.error_subcode ? '/' + e.error_subcode : ''})` : '']\n    .filter(Boolean).join(' ');\n  return JSON.stringify(j).slice(0, 300);\n};\nconst tokenInvalide = m => /\\(code 190\\b|access token|session has been invalidated/i.test(m);\nconst r = $input.first().json;\nif (r.id) return [{ json: { id: String(r.id) } }];\nreturn [{ json: { erreur: msgErreur(r) } }];\n"
+      }
+    },
+    {
+      "id": "a77fadc8-5083-5d47-8593-8ed84cfe25f6",
+      "name": "FB · Publié ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "006ed8ab-8994-5cf6-bf22-548e0e2ec99f",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "80cd0529-7ee6-5660-8c7f-584c7515cac8",
+      "name": "FB · Échec",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        400
+      ],
+      "parameters": {
+        "jsCode": "const msgErreur = j => {\n  if (!j) return 'réponse vide';\n  if (j.erreur) return String(j.erreur);\n  const e = j.error;\n  if (e) return [e.error_user_title, e.error_user_msg || e.message, e.code != null ? `(code ${e.code}${e.error_subcode ? '/' + e.error_subcode : ''})` : '']\n    .filter(Boolean).join(' ');\n  return JSON.stringify(j).slice(0, 300);\n};\nconst tokenInvalide = m => /\\(code 190\\b|access token|session has been invalidated/i.test(m);\n// Une exécution de ce nœud = une tentative ratée ($runIndex compte les passages).\nconst cfg = $('Config').first().json;\nconst erreur = msgErreur($input.first().json);\nconst tentative = $runIndex + 1;\nreturn [{ json: { erreur, tentative, retenter: !tokenInvalide(erreur) && !/résultat incertain|opération en cours|vérification manuelle/i.test(erreur) && tentative < cfg.essais } }];\n"
+      }
+    },
+    {
+      "id": "e90d1f35-a025-563b-b70f-b0803dfc808c",
+      "name": "FB · Réessayer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f4c8b985-e658-59f4-9907-c1c0501b32b0",
+              "leftValue": "={{ $json.retenter }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "66d61f95-4078-5cdb-8802-8cda91dcb784",
+      "name": "FB · Pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4000,
+        500
+      ],
+      "parameters": {
+        "amount": "={{ $('Config').first().json.pause_s }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "8ffb8f5c-f904-559d-9747-e0a8654bc18e",
+      "name": "FB · Fin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst j = $input.first().json;\nif (cfg.facebook === false) return [{ json: { facebook: 'ignoré' } }];\nif (j.id && j.erreur == null) return [{ json: { facebook_id: String(j.id), facebook_cover: j.facebook_cover } }];\nreturn [{ json: { facebook_erreur: `${j.erreur} — ${j.tentative} tentative(s)` } }];\n"
+      }
+    },
+    {
+      "id": "3ef03cc9-1682-5c65-bcae-a2b4e96e0cd7",
+      "name": "Résultat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');\nconst cfg = $('Config').first().json;\nconst ig = $('IG · Fin').first().json, fb = $('FB · Fin').first().json;\nconst res = { compte: cfg.compte, instagram_id: ig.instagram_id || '', instagram_erreur: ig.instagram_erreur || '',\n              facebook_id: fb.facebook_id || '', facebook_erreur: fb.facebook_erreur || '' };\nres.facebook_cover=fb.facebook_cover || null;\nconst coverFailed=!!res.facebook_cover && res.facebook_cover.status!=='accepted';\nconst lignes = [];\nif(coverFailed)lignes.push('⚠️ Couverture Facebook : '+e(res.facebook_cover.reason)+' ; vidéo déjà publiée, reprendre uniquement la miniature.');\nif (res.instagram_erreur) lignes.push(`❌ Instagram : ${e(res.instagram_erreur)}`);\nif (res.facebook_erreur) lignes.push(`❌ Facebook : ${e(res.facebook_erreur)}`);\nif (res.instagram_id) lignes.push(`✔️ Instagram publié (${res.instagram_id})`);\nif (res.facebook_id) lignes.push(`✔️ Facebook publié (${res.facebook_id})`);\nconst echec = !!(res.instagram_erreur || res.facebook_erreur || coverFailed);\nres.alerte = echec && cfg.alerter !== false\n  ? `🚨 <b>${e(cfg.compte)} — publication du Reel en échec</b>${cfg.contexte ? '\\n' + e(cfg.contexte) : ''}\\n\\n${lignes.join('\\n')}`\n    + (/code 190/.test(lignes.join(' ')) ? '\\n\\n🔑 Token Meta invalide : régénérer le token de page.' : '')\n    + '\\n\\nLa vérification du jour tentera un rattrapage automatique.'\n  : '';\nreturn [{ json: res }];\n"
+      }
+    },
+    {
+      "id": "a3b7b91e-d428-5e86-aaf4-59f4c8f69b04",
+      "name": "Alerter ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a8e27f5e-9f60-553e-9266-246719a66ad5",
+              "leftValue": "={{ !!$json.alerte }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "598cd2da-8a29-5f31-8106-6f5efcab2865",
+      "name": "Alerte Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        4600,
+        200
+      ],
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.chat_id }}",
+        "text": "={{ $json.alerte }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      }
+    },
+    {
+      "id": "f19d6c04-f07b-543c-9d8d-d41228e96023",
+      "name": "Retour",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const r = { ...$('Résultat').first().json };\ndelete r.alerte;\nreturn [{ json: r }];\n"
+      }
+    },
+    {
+      "id": "ef2041ec-2d09-5acd-a481-0043cb139917",
+      "name": "IG · Publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        4680
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8b374765-ff6e-5cf6-9978-0f59a2c448f1",
+      "name": "IG · Publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        4800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"meta-reel\",key:String(\"MZ/ig/\"+String($('Config').first().json.folder || $('Config').first().json.fiche?.folder || $('Config').first().json.contexte)),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "3f7b0d33-58b1-5017-9673-9c9011db9cd0",
+      "name": "IG · Publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        4920
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "5183a789-8889-5459-a369-a11cdc70199f",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9348581b-bb90-523d-b7f9-fbe4bb008bb2",
+      "name": "IG · Publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        5040
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('IG · Publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "dfb9a1e6-7080-53c4-acab-bdc23b38d2eb",
+      "name": "IG · Publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        5160
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "09041993-1895-516b-bc08-7ed33954aef9",
+      "name": "IG · Publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        5280
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!r.id && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "04ffba69-b369-5066-a533-6f91df3e23f9",
+      "name": "IG · Publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        5400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"meta-reel\",key:String(\"MZ/ig/\"+String($('Config').first().json.folder || $('Config').first().json.fiche?.folder || $('Config').first().json.contexte)),token:$('IG · Publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "22c5712a-1f35-5524-927a-3e220afb2181",
+      "name": "IG · Publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        5520
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "ea13e238-50f2-5b52-9b05-cea045167402",
+      "name": "IG · Publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        5640
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "63e4e509-77be-5151-9da5-b9b2ea11ab48",
+      "name": "FB · Publier · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        5760
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "455febee-d532-579d-a54f-a0ae870793f0",
+      "name": "FB · Publier · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        5880
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"meta-reel\",key:String(\"MZ/fb/\"+String($('Config').first().json.folder || $('Config').first().json.fiche?.folder || $('Config').first().json.contexte)),owner:String($execution.id),retry_failed:true,context:$json}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "024ccf9a-bced-564a-bd2f-8459144a94d2",
+      "name": "FB · Publier · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f9d83c58-2109-5d46-a80e-b3e69311e512",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5e70b7e6-100b-5cef-8760-79a18185aeef",
+      "name": "FB · Publier · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6120
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('FB · Publier · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "bce0467d-5d4b-5a68-866f-7d23d6f0579a",
+      "name": "FB · Publier · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6240
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "c9a8f56c-8b30-5adc-9f1d-98bc23f111c0",
+      "name": "FB · Publier · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const r = it.json;\n  const ok = !!r.id && !r.error;\n  const er = r.error || {};\n  const smtp = typeof er === 'string' ? er.match(/(?:^|\\s)([45]\\d{2})(?:[ -]|\\b)/) : null;\n  const code = Number(er.statusCode || er.httpCode || er.status || er.responseCode || er.code || smtp?.[1]);\n  // A protocol rejection confirms no delivery. A timeout or broken connection does not.\n  const rejected = !!r.error && Number.isFinite(code) && code > 0 &&\n    ((false && smtp !== null) || (code < 500 && code !== 408 && code !== 409));\n  const delivery_status = ok ? 'succeeded' : rejected ? 'failed' : 'manual';\n  const response = ok ? r : {\n    ...r, automation_status: delivery_status,\n    error: r.error || { message: 'Réponse sans confirmation de livraison : vérification manuelle nécessaire.' }\n  };\n  return { json: { response, delivery_status }, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "b184dd3c-ed3e-5c73-84e8-bfd7fc2e5083",
+      "name": "FB · Publier · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        6480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"meta-reel\",key:String(\"MZ/fb/\"+String($('Config').first().json.folder || $('Config').first().json.fiche?.folder || $('Config').first().json.contexte)),token:$('FB · Publier · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "1b4cb0b4-b7c7-524a-94bc-8967292a4b0b",
+      "name": "FB · Publier · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6600
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "cce0fb45-93c5-5527-863f-5d12fcca83ef",
+      "name": "FB · Publier · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        6720
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7a22a83d-9578-5a55-9aa3-c6b207b041bd",
+      "name": "Fiabilité · version 2026-10-10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        6840
+      ],
+      "parameters": {
+        "content": "Registre durable, reprises bornées et résultats par plateforme. Voir docs/n8n-fiabilite.md.",
+        "height": 140,
+        "width": 420
+      }
+    },
+    {
+      "id": "814db531-e1de-5938-b9d0-60700a6c4c03",
+      "name": "FB · Préparer couverture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        6960
+      ],
+      "parameters": {
+        "jsCode": "const platform='facebook';\nconst original=$input.first().json;\nconst cover=platform==='youtube'?$('Repérer couverture MuzRappel').first().json:$('Config').first().json;\nconst videoId=String(platform==='youtube'?(original.uploadId||original.id||''):(original.id||''));\nconst validId=platform==='youtube'?/^[A-Za-z0-9_-]{11}$/.test(videoId):/^\\d+$/.test(videoId);\nconst validUrl=/^https?:\\/\\/[^\\s/@?#]+(?:\\:\\d+)?\\/[^\\s]*$/.test(String(cover.cover_url||''));\nconst ready=validId&&validUrl&&Number.isInteger(cover.cover_timestamp_ms)&&cover.cover_timestamp_ms>=0&&!!cover.metadata_snapshot;\nreturn [{json:{video_id:videoId,cover_ready:ready,cover_key:JSON.stringify([platform,videoId,cover.metadata_snapshot,cover.cover_timestamp_ms]),reason:ready?'':'Identifiant vidéo ou couverture vérifiée absent/invalide.'}}];\n"
+      }
+    },
+    {
+      "id": "9f1dac5f-b681-5872-a339-3a1c0edffbef",
+      "name": "FB · Couverture disponible ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "e9e39a70-2033-520b-bfbe-a1815e227956",
+              "leftValue": "={{ $json.cover_ready === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3ab05fb4-f184-584a-a49d-0295fba509e0",
+      "name": "FB · Télécharger couverture",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        500,
+        7200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.cover_url }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "64451ac7-1571-58b1-b7da-a9c2814eb51f",
+      "name": "FB · Envoyer couverture",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        500,
+        7320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.graph + '/' + $('FB · Préparer couverture').first().json.video_id + '/thumbnails' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "is_preferred",
+              "value": "true"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "source",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "3e8432f2-250d-50fe-8302-ee7e70425e3b",
+      "name": "FB · Bilan couverture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7440
+      ],
+      "parameters": {
+        "jsCode": "const platform='facebook', prefix=platform==='youtube'?'YT':'FB';\nconst prep=$(prefix+' · Préparer couverture').first().json;\nconst original=$(platform==='youtube'?'Upload a video · Sortie':'FB · Publier · Sortie').first().json;\nconst r=$input.first().json;\nconst status=!prep.cover_ready?{video_id:prep.video_id,status:'missing',reason:prep.reason,display_verified:false}:r.status==='accepted'?r:{video_id:prep.video_id,status:r.status||r.automation_status||'uncertain',reason:r.reason||'Couverture non confirmée : vérifier le registre dédié avant reprise.',display_verified:false};\nreturn [{json:{...original,[platform+'_cover']:status}}];\n"
+      }
+    },
+    {
+      "id": "8c9fcc15-8deb-5518-8b99-6632a6710be3",
+      "name": "FB · Envoyer couverture · Entrée fiable",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        7560
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "40158050-857a-5ff2-b797-548a66bb785c",
+      "name": "FB · Envoyer couverture · Réserver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        7680
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:'muz-cover-facebook',key:$('FB · Préparer couverture').first().json.cover_key,owner:String($execution.id),retry_failed:true,max_attempts:3,context:{video_id:$('FB · Préparer couverture').first().json.video_id} }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "9cc1f21b-8504-5def-93ec-396e896a8594",
+      "name": "FB · Envoyer couverture · Autorisé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "0326a088-37ef-5e66-bf00-08f2f1847e14",
+              "leftValue": "={{ $json.acquired === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4de2378b-c392-508a-9eca-92fe385fe254",
+      "name": "FB · Envoyer couverture · Données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        7920
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.context,binary:$('FB · Envoyer couverture · Entrée fiable').itemMatching(i).binary,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "d805718c-54c9-57f6-84ed-e9eb667dbd7a",
+      "name": "FB · Envoyer couverture · Déjà traité",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8040
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it, i) => {\n  const j = it.json;\n  const response = j.status === 'succeeded' ? j.result : {\n    error: { code: 'AUTOMATION_BLOCKED', message: j.status === 'pending'\n      ? 'Opération en cours : aucun nouvel envoi.'\n      : 'Résultat incertain ou tentatives épuisées : vérification manuelle nécessaire.' },\n    automation_status: j.status\n  };\n  return { json: response, pairedItem: { item: i } };\n});\n"
+      }
+    },
+    {
+      "id": "25777f0c-3f1d-5a5a-96a8-9e96b16772d5",
+      "name": "FB · Envoyer couverture · Évaluer livraison",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8160
+      ],
+      "parameters": {
+        "jsCode": "const platform='facebook';\nconst prep=$(platform==='youtube'?'YT · Préparer couverture':'FB · Préparer couverture').first().json;\nconst r=$input.first().json;\nconst ok=!r.error&&(platform==='youtube'?Array.isArray(r.items)&&r.items.length>0:r.success===true);\nconst e=r.error||{};\nconst message=typeof e==='string'?e:String(e.message||'');\n// n8n NodeApiError may keep the HTTP status only in AxiosError.cause.message.\n// Read only structured status fields or an anchored transport-status prefix;\n// never classify arbitrary numbers in provider descriptions as HTTP failures.\nconst cause=e.cause&&typeof e.cause==='object'?e.cause:{};\nconst http=message.match(/^([1-5]\\d{2})\\s*[-:]/);\nconst causeHttp=String(cause.message||'').match(/^([1-5]\\d{2})\\s*[-:]/);\nconst code=Number(e.statusCode||e.httpCode||e.status||cause.statusCode||cause.httpCode||cause.status||http?.[1]||causeHttp?.[1]||e.code||0);\nconst rejected=Number.isFinite(code)&&code>0&&code<500&&![408,409].includes(code);\n// A minimal diagnosis: never persist API error bodies, headers or signed URLs.\nconst reason=ok?'':rejected?`API ${platform} : refus (${code}). Vérifier les droits et la compatibilité du format.`:`API ${platform} : réponse absente/non confirmée ; contrôler la miniature avant reprise.`;\nconst response={video_id:prep.video_id,status:ok?'accepted':rejected?'rejected':'uncertain',reason,display_verified:false};\nreturn [{json:{delivery_status:ok?'succeeded':rejected?'failed':'manual',response}}];\n"
+      }
+    },
+    {
+      "id": "2a43d706-0384-51e2-8092-15400af43f44",
+      "name": "FB · Envoyer couverture · Confirmer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        500,
+        8280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8791/automation/complete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({namespace:\"muz-cover-facebook\",key:String($('FB · Préparer couverture').first().json.cover_key),token:$('FB · Envoyer couverture · Réserver').item.json.token,status:$json.delivery_status,result:$json.response}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "7ee4dc0d-1ea6-55fd-b428-e02faf9e4b8a",
+      "name": "FB · Envoyer couverture · Résultat fiable",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        8400
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>({json:it.json.result,pairedItem:{item:i}}));"
+      }
+    },
+    {
+      "id": "ac9a9e89-d9ae-58b0-8420-2ba3a709af35",
+      "name": "FB · Envoyer couverture · Sortie",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        8520
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Entrée": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Instagram ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Créer conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Créer conteneur": {
+      "main": [
+        [
+          {
+            "node": "IG · Départ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Départ": {
+      "main": [
+        [
+          {
+            "node": "IG · Conteneur créé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Conteneur créé ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Attente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Attente": {
+      "main": [
+        [
+          {
+            "node": "IG · Statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Statut": {
+      "main": [
+        [
+          {
+            "node": "IG · Évaluer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Évaluer": {
+      "main": [
+        [
+          {
+            "node": "IG · Prêt ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Prêt ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · En cours ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · En cours ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Attente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publié ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Échec": {
+      "main": [
+        [
+          {
+            "node": "IG · Réessayer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Réessayer ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Pause",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Pause": {
+      "main": [
+        [
+          {
+            "node": "IG · Créer conteneur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Fin": {
+      "main": [
+        [
+          {
+            "node": "Facebook ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facebook ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Évaluer": {
+      "main": [
+        [
+          {
+            "node": "FB · Publié ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publié ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Échec": {
+      "main": [
+        [
+          {
+            "node": "FB · Réessayer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Réessayer ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Pause",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Fin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Pause": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Fin": {
+      "main": [
+        [
+          {
+            "node": "Résultat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Résultat": {
+      "main": [
+        [
+          {
+            "node": "Alerter ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerter ?": {
+      "main": [
+        [
+          {
+            "node": "Alerte Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerte Telegram": {
+      "main": [
+        [
+          {
+            "node": "Retour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IG · Publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Données": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "IG · Publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG · Publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "IG · Publié ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Réserver": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Publier · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Données": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "FB · Publier · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Publier · Sortie": {
+      "main": [
+        [
+          {
+            "node": "FB · Préparer couverture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Préparer couverture": {
+      "main": [
+        [
+          {
+            "node": "FB · Couverture disponible ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Couverture disponible ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Télécharger couverture",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Bilan couverture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Télécharger couverture": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Entrée fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Entrée fiable": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Réserver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Réserver": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Autorisé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Autorisé ?": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Données",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FB · Envoyer couverture · Déjà traité",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Données": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Évaluer livraison",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Évaluer livraison": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Confirmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Confirmer": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Résultat fiable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Résultat fiable": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Déjà traité": {
+      "main": [
+        [
+          {
+            "node": "FB · Envoyer couverture · Sortie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Envoyer couverture · Sortie": {
+      "main": [
+        [
+          {
+            "node": "FB · Bilan couverture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FB · Bilan couverture": {
+      "main": [
+        [
+          {
+            "node": "FB · Évaluer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "eUErVpA15sgk6j1m",
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}
