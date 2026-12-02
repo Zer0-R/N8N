@@ -26,3 +26,5 @@ Cet instantané ne modifie aucun workflow actif. Réexporter et nettoyer après 
 ## Hors Git
 
 Base SQLite, `.env`, configuration privée n8n, clé de chiffrement, exports de credentials, archives et fichiers utilisateurs restent hors dépôt.
+
+Un outil local reproductible est fourni : `python3 scripts/export_sanitized.py /chemin/prive/export.json /chemin/du/depot`, puis `python3 scripts/validate.py`. Relire le diff avant commit/push et croiser avec les secrets connus de l'environnement. Les détecteurs de motifs ne garantissent pas la détection de tous les secrets ou données personnelles. Le fichier d'entrée privé doit rester hors du dépôt. Cet outil ne supprime pas automatiquement les fichiers d'un workflow retiré de la source ; leur retrait doit être explicite après revue.

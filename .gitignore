@@ -8,3 +8,5 @@ credentials*.json
 config
 private/
 restore*/
+__pycache__/
+*.pyc
