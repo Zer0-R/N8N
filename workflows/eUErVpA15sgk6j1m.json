@@ -24,7 +24,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const d = $input.first().json;\nconst wf = d.workflow || {};\nconst ex = d.execution || {};\nconst er = ex.error || d.trigger?.error || {};\nreturn [{ json: {\n  workflow_name: wf.name || wf.id || '?',\n  node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n  execution_url: ex.url || '', mode: ex.mode || '',\n  incident: {\n    workflow: wf.id || wf.name || '?',\n    node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n    owner: String(ex.id || ''),\n    message: String(er.message || er.description || 'erreur inconnue')\n  }\n} }];\n"
+        "jsCode": "const d = $input.first().json;\nconst wf = d.workflow || {};\nconst ex = d.execution || {};\nconst er = ex.error || d.trigger?.error || {};\nconst detail = [er.message, er.description, er.cause?.message].filter(Boolean).join(' ');\n// Preserve only a known storage diagnosis; never forward a raw HTTP response body.\nconst message = /generation_storage_deferred/i.test(detail)\n  ? 'generation_storage_deferred : espace disque ou inodes insuffisants avant fabrication.'\n  : /ENOSPC|no space left on device/i.test(detail)\n    ? 'ENOSPC : espace disque ou inodes insuffisants pendant le traitement.'\n    : String(er.message || er.description || 'erreur inconnue');\nreturn [{ json: {\n  workflow_name: wf.name || wf.id || '?',\n  node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n  execution_url: ex.url || '', mode: ex.mode || '',\n  incident: {\n    workflow: wf.id || wf.name || '?',\n    node: ex.lastNodeExecuted || er.node?.name || 'déclencheur',\n    owner: String(ex.id || ''),\n    message\n  }\n} }];\n"
       }
     },
     {

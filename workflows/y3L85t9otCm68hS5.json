@@ -5654,14 +5654,29 @@
     {
       "id": "d0545c52-2e9e-57f8-a3ed-dc77115696a0",
       "name": "Annoter clip MuzRappel",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
         600,
         400
       ],
       "parameters": {
-        "jsCode": "const i=Number($('Define video setting').item.json.scene_index);if(!Number.isInteger(i))throw new Error('Ordre de scène absent');return $input.all().map(item=>({json:{...item.json,scene_index:i},binary:item.binary}));"
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "muz-scene-index",
+              "name": "scene_index",
+              "value": "={{ (() => { try { const i=Number($('Define video setting').item.json.scene_index); return Number.isInteger(i) ? i : 'Ordre de scène absent'; } catch (error) { return 'Ordre de scène absent'; } })() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false,
+          "ignoreConversionErrors": false
+        }
       }
     },
     {
@@ -5690,7 +5705,10 @@
       ],
       "parameters": {
         "jsCode": "return $('Annoter clip MuzRappel').all().map((item,i)=>({json:item.json,binary:item.binary,pairedItem:{item:i}}));"
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "id": "2526a76c-7b9b-53ac-811b-d8bb74b8ce30",

@@ -3102,5 +3102,14 @@
       "mnOWUIQWTjxzIgba"
     ],
     "distinct_values_redacted": 1
+  },
+  "targeted_update_2026_12_03": {
+    "workflows": [
+      "y3L85t9otCm68hS5",
+      "VbErreursAlerte1",
+      "eUErVpA15sgk6j1m"
+    ],
+    "source_fix_commit": "b527245",
+    "note": "Native clip annotation, bounded pure replay, sanitized storage diagnostics; no credentials included."
   }
 }

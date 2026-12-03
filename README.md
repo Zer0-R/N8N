@@ -28,3 +28,5 @@ Cet instantané ne modifie aucun workflow actif. Réexporter et nettoyer après 
 Base SQLite, `.env`, configuration privée n8n, clé de chiffrement, exports de credentials, archives et fichiers utilisateurs restent hors dépôt.
 
 Un outil local reproductible est fourni : `python3 scripts/export_sanitized.py /chemin/prive/export.json /chemin/du/depot`, puis `python3 scripts/validate.py`. Relire le diff avant commit/push et croiser avec les secrets connus de l'environnement. Les détecteurs de motifs ne garantissent pas la détection de tous les secrets ou données personnelles. Le fichier d'entrée privé doit rester hors du dépôt. Cet outil ne supprime pas automatiquement les fichiers d'un workflow retiré de la source ; leur retrait doit être explicite après revue.
+
+Mise à jour ciblée du 3 décembre 2026 : annotation native des clips Muzrappel et messages de stockage dans les deux workflows d’alerte. Les autres exports restent ceux de l’instantané initial. Le garde-fou disque est côté service média ; son correctif source est enregistré dans le commit `b527245` du projet serveur. Aucun workflow ne doit être activé automatiquement lors de la restauration.
